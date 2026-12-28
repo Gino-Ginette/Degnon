@@ -5,7 +5,7 @@ import { findReferences, resolve, label, spokenLabel } from '../docs/js/referenc
 import { BOOKS } from '../docs/js/books.js';
 
 const labels = (t) => findReferences(t).map(label);
-const where = (t, n) => findReferences(t).flatMap((r) => resolve(r, n).segments.map((s) => `${r.book} ${s.chapter}:${s.from}-${s.to}`));
+const where = (t, n) => findReferences(t).flatMap((r) => resolve(r, n, 'crampon').segments.map((s) => `${r.book} ${s.chapter}:${s.from}-${s.to}`));
 
 test('formes courantes', () => {
   const cases = {
@@ -61,8 +61,8 @@ test('numérotation des psaumes', () => {
 test('versets et chapitres', () => {
   assert.deepEqual(where('Lc 1, 79 - 2, 3'), ['LUK 1:79-80', 'LUK 2:1-3']);
   assert.deepEqual(where('Ps 22 (23), 1-3a, 3b-4'), ['PSA 23:1-4']);
-  const r = resolve(findReferences('Mc 4, 35-41')[0]);
-  assert.deepEqual(r, { segments: [{ chapter: 4, from: 35, to: 40 }], adjusted: true });
+  const r = resolve(findReferences('Mc 4, 35-41')[0], 'hebraique', 'crampon');
+  assert.deepEqual(r, { bible: 'crampon', segments: [{ chapter: 4, from: 35, to: 40 }], adjusted: true });
 });
 
 test('chaque nom de livre est reconnu', () => {
@@ -80,4 +80,27 @@ test('73 livres, aucun verset vide', () => {
     const chapters = JSON.parse(readFileSync(new URL(`../docs/data/bible/${b.id}.json`, import.meta.url)));
     assert.ok(chapters.length && chapters.every((c) => c.length && c.every((v) => v.trim())), b.name);
   }
+});
+
+const segond = (t) => {
+  const ref = findReferences(t)[0];
+  const { bible, segments } = resolve(ref);
+  if (bible !== 'segond') return bible;
+  const book = JSON.parse(readFileSync(new URL(`../docs/data/segond/${ref.book}.json`, import.meta.url)));
+  return segments.map((s) => book[s.chapter - 1].slice(s.from - 1, s.to).join(' ')).join(' ').trim();
+};
+
+test('Louis Segond : les références usuelles tombent sur le bon texte', () => {
+  const cases = {
+    'Psaume 69': 'Sauve-moi, ô Dieu!', 'Ps 69, 2': 'Sauve-moi, ô Dieu!', 'Ps 23, 1': "L'Eternel est mon berger",
+    'Ps 51, 12': 'crée en moi un cœur pur|crée en moi un coeur pur', 'Ps 13, 6': "j'ai confiance en ta bonté", 'Ps 91, 1': 'Celui qui demeure',
+    'Is 9, 5': 'un enfant nous est né', 'Mi 5, 1': 'Bethléhem', 'Jl 3, 1': 'je répandrai mon esprit', 'Joël 2, 28': 'je répandrai mon esprit',
+    'Ml 3, 20': 'soleil de la justice', 'Malachie 4, 2': 'soleil de la justice', 'Jn 3, 16': 'Dieu a tant aimé le monde',
+    'Mt 17, 27': 'statère', 'Mc 4, 41': 'le vent et la mer', 'Dn 3, 95': 'Béni soit le Dieu de Schadrac',
+  };
+  for (const [ref, words] of Object.entries(cases)) assert.match(segond(ref), new RegExp(words), ref);
+});
+
+test('absent de Louis Segond : on passe à Crampon', () => {
+  for (const t of ['Si 2, 1', 'Sg 3, 1-9', 'Tobie 4', 'Dn 3, 52-90', 'Dn 13', 'Esther 14, 1']) assert.equal(segond(t), 'crampon', t);
 });

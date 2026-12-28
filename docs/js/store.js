@@ -1,12 +1,14 @@
 // Messages et réglages, gardés uniquement sur l'appareil.
 const KEY = 'degnon.v1';
-const DEFAULTS = { entries: [], settings: { rate: 1, voice: '', psalms: 'liturgie' } };
+const DEFAULTS = { entries: [], settings: { rate: 1, voice: '', style: 'douce', bible: 'segond', psalms: 'hebraique' } };
 
 export let saved = true;
 
 function read() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
+    // Première version : la numérotation de la messe était imposée par défaut.
+    if (d?.settings && !d.settings.bible) delete d.settings.psalms;
     if (d) return { entries: d.entries || [], settings: { ...DEFAULTS.settings, ...d.settings } };
   } catch { /* stockage absent ou illisible */ }
   return structuredClone(DEFAULTS);
@@ -35,14 +37,15 @@ export function addEntry(date, raw) {
 
 const cache = new Map();
 /** Chapitres d'un livre : tableau de tableaux de versets. */
-export function loadBook(id) {
-  if (!cache.has(id)) {
-    const p = fetch(`data/bible/${id}.json`).then((r) => {
-      if (!r.ok) throw new Error(`${id} : ${r.status}`);
+export function loadBook(bible, id) {
+  const path = `data/${bible === 'segond' ? 'segond' : 'bible'}/${id}.json`;
+  if (!cache.has(path)) {
+    const p = fetch(path).then((r) => {
+      if (!r.ok) throw new Error(`${path} : ${r.status}`);
       return r.json();
     });
-    p.catch(() => cache.delete(id));
-    cache.set(id, p);
+    p.catch(() => cache.delete(path));
+    cache.set(path, p);
   }
-  return cache.get(id);
+  return cache.get(path);
 }

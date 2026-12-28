@@ -6,8 +6,21 @@ export const supported = Boolean(synth && globalThis.SpeechSynthesisUtterance);
 
 export function frenchVoices() {
   if (!supported) return [];
-  return synth.getVoices().filter((v) => /^fr/i.test(v.lang));
+  return synth.getVoices().filter((v) => /^fr/i.test(v.lang)).sort((a, b) => quality(b) - quality(a));
 }
+
+// Les voix les plus naturelles d'abord, d'après le nom que leur donne l'appareil.
+const quality = (v) => (/natural|neural|premium|enhanced|améliorée|siri/i.test(v.name) ? 4 : 0)
+  + (/google/i.test(v.name) ? 2 : 0)
+  + (/denise|vivienne|eloise|audrey|aur[ée]lie|am[ée]lie|marie|virginie|hortense|julie/i.test(v.name) ? 1 : 0)
+  - (/compact|espeak/i.test(v.name) ? 3 : 0);
+
+// gap : silence entre deux versets, en millisecondes.
+export const STYLES = {
+  douce: { pitch: 0.92, pace: 0.86, gap: 650 },
+  naturelle: { pitch: 1, pace: 1, gap: 150 },
+  grave: { pitch: 0.75, pace: 0.9, gap: 500 },
+};
 
 export class Reader {
   /**
@@ -22,6 +35,7 @@ export class Reader {
     this.playing = false;
     this.rate = 1;
     this.voiceURI = '';
+    this.style = 'douce';
     this.run = 0; // Invalide les événements tardifs d'une lecture arrêtée.
   }
 
@@ -65,6 +79,30 @@ export class Reader {
     if (this.playing) this.#speak();
   }
 
+  /** Fait entendre une phrase avec les réglages actuels. */
+  preview(text) {
+    this.stop();
+    if (!supported) return;
+    synth.cancel();
+    this.utterance = this.#utterance(text);
+    this.utterance.onerror = (e) => {
+      if (!/interrupted|canceled/.test(e.error)) this.on.problem("Cette voix n'a pas pu être lue. Essayez-en une autre.");
+    };
+    synth.speak(this.utterance);
+  }
+
+  #utterance(text) {
+    const u = new SpeechSynthesisUtterance(text);
+    const voices = frenchVoices();
+    const voice = voices.find((v) => v.voiceURI === this.voiceURI) || voices[0];
+    const { pitch, pace } = STYLES[this.style] || STYLES.douce;
+    if (voice) u.voice = voice;
+    u.lang = voice?.lang || 'fr-FR';
+    u.rate = this.rate * pace;
+    u.pitch = pitch;
+    return u;
+  }
+
   #speak() {
     const run = ++this.run;
     clearTimeout(this.timer);
@@ -78,16 +116,14 @@ export class Reader {
     }
     if (this.part === 0) this.on.item(this.index);
 
-    const u = new SpeechSynthesisUtterance(this.items[this.index][this.part]);
-    const voice = frenchVoices().find((v) => v.voiceURI === this.voiceURI) || frenchVoices()[0];
-    if (voice) u.voice = voice;
-    u.lang = voice?.lang || 'fr-FR';
-    u.rate = this.rate;
+    const u = this.#utterance(this.items[this.index][this.part]);
     u.onstart = () => { if (run === this.run) clearTimeout(this.timer); };
     u.onend = () => {
       if (run !== this.run) return;
       this.part++;
-      this.#speak();
+      clearTimeout(this.timer);
+      const done = this.part >= this.items[this.index].length;
+      this.timer = setTimeout(() => { if (run === this.run) this.#speak(); }, done ? (STYLES[this.style] || STYLES.douce).gap : 0);
     };
     u.onerror = (e) => {
       if (run !== this.run) return;

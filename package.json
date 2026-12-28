@@ -6,6 +6,7 @@
   "scripts": {
     "start": "python3 -m http.server 8080 --directory app",
     "test": "node --test",
-    "build:bible": "node scripts/build-bible.mjs"
+    "build:bible": "node scripts/build-bible.mjs",
+    "build:segond": "node scripts/build-segond.mjs"
   }
 }

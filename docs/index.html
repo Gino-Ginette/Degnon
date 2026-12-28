@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dêgnon</title>
-<meta name="claude:search" content="Application de prière catholique en français. On y colle le message du matin d'un groupe de prière ; elle retrouve les psaumes et les versets dans la Bible Crampon et les lit à voix haute. Messages rangés par jour, lecteur en bas d'écran, en-tête bleu avec un lever de soleil en vitrail.">
+<meta name="claude:search" content="Application de prière catholique en français. On y colle le message du matin d'un groupe de prière ; elle retrouve les psaumes et les versets dans la Bible Louis Segond ou Crampon et les lit à voix haute. Messages rangés par jour, lecteur en bas d'écran, en-tête bleu avec un lever de soleil en vitrail.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Écoutez les psaumes et les versets de votre groupe de prière.">
 <meta name="theme-color" content="#23408e">
@@ -73,14 +73,27 @@
 
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title">Réglages</h2>
+  <label for="bible">Traduction</label>
+  <select id="bible">
+    <option value="segond">Louis Segond 1910</option>
+    <option value="crampon">Crampon 1923 (catholique)</option>
+  </select>
   <label for="psalms">Numéros des psaumes</label>
   <select id="psalms">
-    <option value="liturgie">Ceux de la messe (« Le Seigneur est mon berger » = 22)</option>
-    <option value="hebraique">Ceux de la plupart des bibles (= 23)</option>
+    <option value="hebraique">Ceux des bibles (le berger : 23)</option>
+    <option value="liturgie">Ceux de la messe (le berger : 22)</option>
   </select>
   <label for="voice">Voix</label>
   <select id="voice"></select>
-  <p class="small">Bible : traduction du chanoine Crampon, édition de 1923, domaine public. Vos messages restent sur cet appareil.</p>
+  <label for="style">Style de lecture</label>
+  <select id="style">
+    <option value="douce">Douce et posée</option>
+    <option value="naturelle">Naturelle</option>
+    <option value="grave">Plus grave</option>
+  </select>
+  <button id="try" type="button">Écouter un essai</button>
+  <p class="small">Les voix viennent de votre téléphone. Vous pouvez en installer d’autres, souvent plus douces, dans ses réglages de synthèse vocale.</p>
+  <p class="small">Bibles : Louis Segond 1910 et Crampon 1923, domaine public. Louis Segond ne contient pas Tobie, Judith, les Maccabées, la Sagesse, le Siracide ni Baruch : ils sont lus dans Crampon. Vos messages restent sur cet appareil.</p>
   <button class="close" type="button">Fermer</button>
 </dialog>
 

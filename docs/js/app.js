@@ -101,7 +101,7 @@ function psalmNote(segments) {
 
 async function drawPassage(entry, block, n) {
   const { ref } = block;
-  const { segments, adjusted } = resolve(ref, data.settings.psalms);
+  const { bible, segments, adjusted } = resolve(ref, data.settings.psalms, data.settings.bible);
   const title = label(ref);
   const box = el('section', { className: 'passage' });
   const head = el('h2', { textContent: title });
@@ -109,13 +109,18 @@ async function drawPassage(entry, block, n) {
 
   let chapters;
   try {
-    chapters = await loadBook(ref.book);
+    chapters = await loadBook(bible, ref.book);
   } catch {
     box.append(el('p', { className: 'small', textContent: "Ce passage n'a pas pu être chargé. Vérifiez votre connexion puis rouvrez l'application." }));
     return () => box;
   }
 
-  const verses = segments.flatMap((s) => chapters[s.chapter - 1].slice(s.from - 1, s.to).map((text, i) => ({ c: s.chapter, v: s.from + i, text })));
+  const verses = segments.flatMap((s) => {
+    const all = chapters[s.chapter - 1].map((text, i) => ({ c: s.chapter, v: i + 1, text })).filter((v) => v.text);
+    const some = all.filter((v) => v.v >= s.from && v.v <= s.to);
+    // Segond joint le titre du psaume à son premier verset.
+    return some.length ? some : all.slice(0, 1);
+  });
   const quoted = alreadyQuoted(block.following, verses.map((v) => v.text).join(' '));
   const on = entry.choice[n] ?? !quoted;
 
@@ -140,6 +145,7 @@ async function drawPassage(entry, block, n) {
         draw();
       } }));
     }
+    if (bible !== data.settings.bible) row.append(el('span', { className: 'small', textContent: 'Lu dans la Bible Crampon : ce texte n’est pas dans Louis Segond.' }));
     if (adjusted) row.append(el('span', { className: 'small', textContent: 'Les versets sont numérotés un peu autrement dans cette Bible.' }));
     if (row.childNodes.length) box.append(row);
     box.classList.toggle('off', !on);
@@ -286,10 +292,13 @@ $('open-days').onclick = () => {
   if (!keys.length) $('days-list').append(el('li', { textContent: 'Vos messages apparaîtront ici, jour par jour.' }));
   $('days').showModal();
 };
-$('open-settings').onclick = () => { $('psalms').value = data.settings.psalms; fillVoices(); $('settings').showModal(); };
+$('open-settings').onclick = () => { for (const k of ['bible', 'psalms', 'style']) $(k).value = data.settings[k]; fillVoices(); $('settings').showModal(); };
 for (const b of document.querySelectorAll('.close')) b.onclick = () => b.closest('dialog').close();
-$('psalms').onchange = (e) => { data.settings.psalms = e.target.value; persist(); draw(); };
-$('voice').onchange = (e) => { data.settings.voice = reader.voiceURI = e.target.value; persist(); reader.restartSentence(); };
+for (const k of ['bible', 'psalms']) $(k).onchange = (e) => { data.settings[k] = e.target.value; persist(); draw(); };
+$('style').onchange = (e) => { data.settings.style = reader.style = e.target.value; persist(); tryVoice(); };
+$('try').onclick = () => tryVoice();
+const tryVoice = () => reader.preview("L'Éternel est mon berger, je ne manquerai de rien. Il me fait reposer dans de verts pâturages.");
+$('voice').onchange = (e) => { data.settings.voice = reader.voiceURI = e.target.value; persist(); tryVoice(); };
 
 function fillVoices() {
   const voices = frenchVoices();
@@ -300,6 +309,7 @@ function fillVoices() {
 
 // ---- Démarrage ----
 reader.voiceURI = data.settings.voice;
+reader.style = data.settings.style;
 setRate(data.settings.rate);
 if (supported) speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
 addEventListener('pagehide', () => reader.stop());
@@ -323,4 +333,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 navigator.storage?.persist?.().catch(() => {});
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+if (navigator.serviceWorker) {
+  // Une mise à jour s'applique tout de suite, sauf en pleine lecture ou saisie.
+  const updating = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (updating && !reader.playing && !$('raw').value && !document.querySelector('dialog[open]')) location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

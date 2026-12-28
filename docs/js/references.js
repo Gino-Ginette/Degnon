@@ -2,6 +2,7 @@
 // en versets de la Bible intégrée.
 import { BOOKS, BOOK } from './books.js';
 import { VERSE_COUNTS } from './verse-counts.js';
+import { SEGOND_COUNTS } from './segond-counts.js';
 
 // Une unité normalisée par unité d'origine : les positions restent valables.
 const fold = (s) => Array.from({ length: s.length }, (_, i) => s[i].normalize('NFD')[0].toLowerCase()[0]).join('');
@@ -42,7 +43,8 @@ export function findReferences(text) {
 
   for (const hit of books) {
     const id = hit.book.id;
-    const counts = VERSE_COUNTS[id];
+    // Malachie 4 n'existe que dans certaines bibles : c'est la fin du chapitre 3.
+    const counts = id === 'MAL' ? [...VERSE_COUNTS.MAL, 6] : VERSE_COUNTS[id];
     let pos = hit.end;
     const eat = (re) => {
       const r = new RegExp(re, 'y');
@@ -181,14 +183,40 @@ function placePsalmVerse(n, part, v) {
 
 /**
  * Traduit une référence en versets de la Bible intégrée.
- * numbering : 'liturgie' ou 'hebraique' (psaumes seulement).
- * Renvoie { segments: [{ chapter, from, to }], adjusted }.
+ * numbering : 'hebraique' ou 'liturgie' (psaumes seulement).
+ * wanted : 'segond' ou 'crampon'. Segond n'a pas les livres propres au canon
+ * catholique : on se rabat alors sur Crampon.
+ * Renvoie { bible, segments: [{ chapter, from, to }], adjusted }.
  */
-export function resolve(ref, numbering = 'liturgie') {
-  const counts = VERSE_COUNTS[ref.book];
+export function resolve(ref, numbering = 'hebraique', wanted = 'segond') {
+  const raw = locate(ref, numbering);
+  const bible = wanted === 'segond' && inSegond(ref.book, raw) ? 'segond' : 'crampon';
+  return { bible, ...fit(raw, (bible === 'segond' ? SEGOND_COUNTS : VERSE_COUNTS)[ref.book]) };
+}
+
+function inSegond(book, raw) {
+  const counts = SEGOND_COUNTS[book];
+  if (!counts) return false;
+  return raw.every(({ chapter, from, to }) => {
+    if (chapter > counts.length) return false;
+    // Daniel 3, 24-90 et la fin d'Esther sont des ajouts grecs.
+    if (book === 'DAN' && chapter === 3 && to > 23 && from < 91) return false;
+    const last = to === Infinity ? from : to;
+    return last <= counts[chapter - 1] || last > VERSE_COUNTS[book][chapter - 1];
+  });
+}
+
+/** Autres découpages courants : Joël 2, 28 = 3, 1 ; Malachie 4, 1 = 3, 19. */
+function regroup(book, { chapter, from, to }) {
+  if (book === 'MAL' && chapter === 4) return { chapter: 3, from: from + 18, to: to + 18 };
+  if (book === 'JOL' && chapter === 2 && from > 27) return { chapter: 3, from: from - 27, to: to - 27 };
+  return { chapter, from, to };
+}
+
+function locate(ref, numbering) {
   const liturgical = ref.book === 'PSA' && !ref.hebrew && numbering === 'liturgie';
   const base = ref.hebrew || ref.chapter;
-  let raw = [];
+  const raw = [];
 
   if (!ref.ranges.length) {
     for (let c = base; c <= (ref.toChapter || base); c++) {
@@ -208,6 +236,10 @@ export function resolve(ref, numbering = 'liturgie') {
     } else raw.push({ chapter: base, from: r.from, to: r.to });
   }
 
+  return raw.map((r) => regroup(ref.book, r));
+}
+
+function fit(raw, counts) {
   // La numérotation de Crampon s'arrête parfois un verset plus tôt.
   let adjusted = false;
   const segments = [];

@@ -7,8 +7,9 @@ groupe de prière ; elle retrouve les psaumes et les versets et les lit à voix 
 
 - Lecture à voix haute avec la voix du téléphone : pause, vitesse, répétition, passage suivant.
 - Reconnaissance des références (« Ps 22 ; Jn 3, 16-18 ») dans un message.
-- Bible Crampon 1923 intégrée, 73 livres.
-- Psaumes : numérotation de la messe ou des bibles.
+- Bible Louis Segond 1910, complétée par Crampon 1923 pour les livres propres au canon catholique.
+- Psaumes : numérotation des bibles ou de la messe.
+- Voix et style de lecture (doux, naturel, grave) au choix.
 - Messages rangés par jour, gardés uniquement sur l'appareil.
 - Installable sur le téléphone et utilisable hors connexion une fois mise en ligne (HTTPS).
 
@@ -33,4 +34,7 @@ dossier `/docs`). À chaque mise en ligne, changer `VERSION` dans `docs/sw.js`.
   `npm run build:bible -- FreCrampon.json` régénère `docs/data/bible/`.
   Cette Bible suit la numérotation hébraïque des psaumes. Quelques chapitres comptent un verset
   de moins que les éditions actuelles : l'application le signale.
+- Bible : Louis Segond 1910, domaine public, fichier `versions/fr/lsg/lsg.json` de
+  [midvash/bible-data](https://github.com/midvash/bible-data), ramené à la numérotation hébraïque
+  par `npm run build:segond -- lsg.json`.
 - Police : Literata, licence dans `docs/fonts/`.
