@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Dêgnon</title>
-<meta name="claude:search" content="Application de prière catholique en français. On y colle le message du matin d'un groupe de prière ; elle retrouve les psaumes et les versets dans la Bible Louis Segond ou Crampon et les lit à voix haute. Messages rangés par jour, lecteur en bas d'écran, en-tête bleu avec un lever de soleil en vitrail.">
+<meta name="claude:search" content="Application de prière catholique en français. On y colle le message du matin d'un groupe de prière ; elle retrouve les psaumes et les versets dans la Bible Louis Segond ou Crampon et les lit à voix haute. Messages rangés par jour, lecteur en bas d'écran, en-tête bordeaux avec un lever de soleil en vitrail.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Écoutez les psaumes et les versets de votre groupe de prière.">
-<meta name="theme-color" content="#23408e">
+<meta name="theme-color" content="#7d1d3a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,17 +15,17 @@
 <body>
 <header>
   <svg class="dawn" viewBox="0 0 800 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <rect width="800" height="240" fill="#23408e"/>
-    <g stroke="#16295f" stroke-width="3" stroke-linejoin="round">
-      <path d="M400 240 0 150V0h110z" fill="#2c4fa8"/><path d="M400 240 110 0h140z" fill="#3a63bd"/>
-      <path d="M400 240 250 0h100z" fill="#7f8fd0"/><path d="M400 240 350 0h100z" fill="#f3b6b0"/>
-      <path d="M400 240 450 0h100z" fill="#7f8fd0"/><path d="M400 240 550 0h140z" fill="#3a63bd"/>
-      <path d="M400 240 690 0h110v150z" fill="#2c4fa8"/>
-      <circle cx="400" cy="214" r="92" fill="#f3b6b0"/><circle cx="400" cy="214" r="60" fill="#fbe3dc"/>
-      <path d="M0 196q110-46 230-8t240 4 330-22v70H0z" fill="#1c3376"/>
-      <path d="M0 222q170-34 360-8t440-12v38H0z" fill="#142657"/>
+    <rect width="800" height="240" fill="#7d1d3a"/>
+    <g stroke="#520f25" stroke-width="3" stroke-linejoin="round">
+      <path d="M400 240 0 150V0h110z" fill="#93284a"/><path d="M400 240 110 0h140z" fill="#ad4062"/>
+      <path d="M400 240 250 0h100z" fill="#d08a9c"/><path d="M400 240 350 0h100z" fill="#f0c27a"/>
+      <path d="M400 240 450 0h100z" fill="#d08a9c"/><path d="M400 240 550 0h140z" fill="#ad4062"/>
+      <path d="M400 240 690 0h110v150z" fill="#93284a"/>
+      <circle cx="400" cy="214" r="92" fill="#f0c27a"/><circle cx="400" cy="214" r="60" fill="#fbecd2"/>
+      <path d="M0 196q110-46 230-8t240 4 330-22v70H0z" fill="#64162e"/>
+      <path d="M0 222q170-34 360-8t440-12v38H0z" fill="#4a0f22"/>
     </g>
-    <path d="M396 118h8v24h18v8h-18v50h-8v-50h-18v-8h18z" fill="#c9254b"/>
+    <path d="M396 118h8v24h18v8h-18v50h-8v-50h-18v-8h18z" fill="#7d1d3a"/>
   </svg>
   <div class="bar">
     <h1>Dêgnon</h1>
@@ -63,6 +63,7 @@
   </div>
 
   <div id="v-prier" hidden>
+    <a class="invite" href="#chapelet"><strong>Prier le chapelet</strong><span>Les mystères du jour, avec les voix. Environ 20 minutes.</span></a>
     <form id="ask">
       <label for="feeling">Qu’est-ce que vous vivez en ce moment ?</label>
       <div class="field"><input id="feeling" type="text" autocomplete="off" placeholder="Par exemple : je suis découragée"><button class="primary" type="submit">Trouver un verset</button></div>
@@ -70,6 +71,16 @@
     <button id="surprise" type="button">Proposez-moi un verset au hasard</button>
     <div id="situations" class="chips" role="group" aria-label="Situations"></div>
     <div id="proposal"></div>
+  </div>
+
+  <div id="v-chapelet" hidden>
+    <h2>Le chapelet</h2>
+    <p>Touchez « Écouter » et priez avec la voix. Vous pouvez aussi toucher une prière ou un grain pour commencer là.</p>
+    <div class="choices">
+      <div><label for="mysteries">Mystères</label><select id="mysteries"></select></div>
+      <div id="duo-choice"><label for="duo">Voix</label><select id="duo"><option value="non">Une seule voix</option><option value="oui">Deux voix qui se répondent</option></select></div>
+    </div>
+    <div id="rosary"></div>
   </div>
 
   <div id="v-cartes" hidden>

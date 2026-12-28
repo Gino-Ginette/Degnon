@@ -115,7 +115,7 @@ export function createViews(ctx) {
   }
 
   // ---- Cartes ----
-  const BACK = '<svg viewBox="0 0 80 110" aria-hidden="true"><g fill="none" stroke="#7f8fd0" stroke-width="1.5"><rect x="5" y="5" width="70" height="100" rx="6"/><path d="M40 55 5 20M40 55 75 20M40 55 5 90M40 55 75 90M40 55V5M40 55v50"/></g><circle cx="40" cy="55" r="22" fill="#f3b6b0"/><circle cx="40" cy="55" r="15" fill="#fbe3dc"/><path d="M38 44h4v7h7v4h-7v12h-4V55h-7v-4h7z" fill="#c9254b"/></svg>';
+  const BACK = '<svg viewBox="0 0 80 110" aria-hidden="true"><g fill="none" stroke="#d08a9c" stroke-width="1.5"><rect x="5" y="5" width="70" height="100" rx="6"/><path d="M40 55 5 20M40 55 75 20M40 55 5 90M40 55 75 90M40 55V5M40 55v50"/></g><circle cx="40" cy="55" r="22" fill="#f0c27a"/><circle cx="40" cy="55" r="15" fill="#fbecd2"/><path d="M38 44h4v7h7v4h-7v12h-4V55h-7v-4h7z" fill="#7d1d3a"/></svg>';
   let game = null; // { cartes, situations }
   let card = -1; // carte retournée
   let lit = null; // situation à éclairer

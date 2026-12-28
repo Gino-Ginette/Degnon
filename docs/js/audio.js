@@ -74,8 +74,10 @@ export class ClipPlayer {
   unlock() {
     if (this.unlocked) return;
     this.unlocked = true;
+    this.path = ''; // le fichier précédent n'est plus chargé
     this.audio.src = SILENCE;
-    this.audio.play().catch(() => { this.unlocked = false; });
+    // Interrompu par le chargement d'un verset, le son est tout de même débloqué.
+    this.audio.play().catch((e) => { if (e.name === 'NotAllowedError') this.unlocked = false; });
   }
 
   /**

@@ -20,6 +20,8 @@ groupe de prière ; elle retrouve les psaumes et les versets et les lit à voix 
   `docs/js/situations.js`), un guide de prière et un espace pour écrire la sienne.
 - « Cartes » : on tire une carte face cachée, elle ouvre un verset expliqué, puis éclairé
   selon la situation (40 cartes, textes dans `docs/data/cartes.json`, sans IA).
+- « Chapelet » (dans « Prier ») : mystères du jour, prières et grains à suivre, à une ou
+  deux voix (textes dans `docs/data/chapelet.json`).
 - « Bible » : tous les livres et une recherche par référence ou par mots.
 - « Carnet » : versets et prières gardés, avec sauvegarde dans un fichier.
 

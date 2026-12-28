@@ -4,6 +4,7 @@ import { resolve, label, spokenLabel, liturgicalNumber } from './references.js';
 import { Reader, supported, frenchVoices } from './speech.js';
 import { loadIndex, clipOf } from './audio.js';
 import { createViews } from './views.js';
+import { createRosary } from './chapelet.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -19,13 +20,14 @@ Bonne journée à tous.`;
 
 const WHO = { f: 'Voix féminine', m: 'Voix masculine', phone: 'Voix du téléphone' };
 const RATES = [0.8, 0.9, 1, 1.15, 1.3];
-const VIEWS = ['matin', 'prier', 'cartes', 'bible', 'carnet'];
+const VIEWS = ['matin', 'prier', 'cartes', 'bible', 'carnet', 'chapelet'];
 let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'matin';
 let day = dayKey(new Date());
 let editing = null;
 let composing = false;
 let spots = []; // { node, text, title, entry } dans l'ordre de lecture
 let drawing = 0;
+let following = null; // prévenu à chaque élément lu
 let repeat = false;
 let lock = null;
 
@@ -51,6 +53,7 @@ const reader = new Reader({
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     spot.node.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
     $('now').textContent = spot.title;
+    following?.(i, spot.node);
     if (navigator.mediaSession && globalThis.MediaMetadata) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: spot.title, artist: 'Dêgnon', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
     }
@@ -100,8 +103,9 @@ function jumpBlock(step) {
 function spot(node, text, title, entry, clip = null) {
   if (!text) return;
   const i = spots.length;
+  const known = spots.some((s) => s.node === node); // un grain porte deux parties
   spots.push({ node, text, title, entry, clip });
-  node.addEventListener('click', () => { if (!getSelection().toString()) reader.play(i); });
+  if (!known) node.addEventListener('click', () => { if (!getSelection().toString()) reader.play(i); });
 }
 
 function psalmNote(segments) {
@@ -220,16 +224,17 @@ async function draw() {
   const turn = ++drawing;
   const current = () => turn === drawing;
   reader.stop();
+  following = null;
   document.body.dataset.view = view;
   for (const v of VIEWS) $(`v-${v}`).hidden = v !== view;
   for (const a of document.querySelectorAll('#tabs a')) {
-    if (a.hash === `#${view}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (a.hash === `#${view === 'chapelet' ? 'prier' : view}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   if (view === 'matin') await drawDay(current);
   else await views[view](current);
 }
 
-const views = createViews({
+const context = {
   $, el, notice, persist, loadPassage, verseList, failed, spot,
   redraw: () => draw(),
   start: () => { spots = []; },
@@ -240,8 +245,10 @@ const views = createViews({
     const who = data.settings.reader;
     return who === 'phone' ? null : clipOf(await loadIndex(who), who, book, n, part);
   },
+  follow: (f) => { following = f; },
   open: (name) => { location.hash = name; },
-});
+};
+const views = { ...createViews(context), chapelet: createRosary(context) };
 
 async function drawDay(current) {
   const date = fromKey(day);

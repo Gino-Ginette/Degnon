@@ -1,0 +1,41 @@
+{
+"prieres": {
+"croix": {"nom": "Signe de croix", "parties": ["Au nom du Père, et du Fils, et du Saint-Esprit. Amen."]},
+"credo": {"nom": "Je crois en Dieu", "parties": ["Je crois en Dieu, le Père tout-puissant, Créateur du ciel et de la terre. Et en Jésus Christ, son Fils unique, notre Seigneur, qui a été conçu du Saint-Esprit, est né de la Vierge Marie, a souffert sous Ponce Pilate, a été crucifié, est mort et a été enseveli, est descendu aux enfers, le troisième jour est ressuscité des morts, est monté aux cieux, est assis à la droite de Dieu le Père tout-puissant, d'où il viendra juger les vivants et les morts.", "Je crois en l'Esprit Saint, à la sainte Église catholique, à la communion des saints, à la rémission des péchés, à la résurrection de la chair, à la vie éternelle. Amen."]},
+"pater": {"nom": "Notre Père", "parties": ["Notre Père, qui es aux cieux, que ton nom soit sanctifié, que ton règne vienne, que ta volonté soit faite sur la terre comme au ciel.", "Donne-nous aujourd'hui notre pain de ce jour. Pardonne-nous nos offenses, comme nous pardonnons aussi à ceux qui nous ont offensés. Et ne nous laisse pas entrer en tentation, mais délivre-nous du Mal. Amen."]},
+"ave": {"nom": "Je vous salue Marie", "parties": ["Je vous salue, Marie, pleine de grâce, le Seigneur est avec vous. Vous êtes bénie entre toutes les femmes, et Jésus, le fruit de vos entrailles, est béni.", "Sainte Marie, Mère de Dieu, priez pour nous, pauvres pécheurs, maintenant et à l'heure de notre mort. Amen."]},
+"gloria": {"nom": "Gloire au Père", "parties": ["Gloire au Père, et au Fils, et au Saint-Esprit.", "Comme il était au commencement, maintenant et toujours, et dans les siècles des siècles. Amen."]},
+"fatima": {"nom": "Ô mon Jésus", "parties": ["Ô mon Jésus, pardonnez-nous nos péchés, préservez-nous du feu de l'enfer, et conduisez au ciel toutes les âmes, surtout celles qui ont le plus besoin de votre miséricorde. Amen."]},
+"salve": {"nom": "Salut, ô Reine", "parties": ["Salut, ô Reine, Mère de miséricorde, notre vie, notre douceur, notre espérance, salut ! Enfants d'Ève, malheureux exilés, nous crions vers vous. Vers vous nous soupirons, gémissant et pleurant dans cette vallée de larmes.", "Ô vous, notre avocate, tournez vers nous vos regards miséricordieux. Et, après cet exil, montrez-nous Jésus, le fruit béni de vos entrailles. Ô clémente, ô miséricordieuse, ô douce Vierge Marie ! Amen."]}
+},
+"series": [
+{"nom": "joyeux", "jours": [1, 6], "mysteres": [
+{"nom": "L'Annonciation", "ref": "Lc 1, 30-31", "sens": "L'ange Gabriel vient chez une jeune fille de Nazareth. Dieu ne s'impose pas, il attend une réponse. Marie accueille ce qu'elle ne comprend pas encore entièrement.", "fruit": "Demandons l'humilité."},
+{"nom": "La Visitation", "ref": "Lc 1, 41-42", "sens": "Marie part en hâte aider sa cousine Élisabeth. Elle porte Jésus, et sa simple présence apporte la joie. Celui qui reçoit Dieu se met en route vers les autres.", "fruit": "Demandons l'amour du prochain."},
+{"nom": "La Nativité", "ref": "Lc 2, 6-7", "sens": "Le Fils de Dieu naît dans la pauvreté, car il n'y avait pas de place pour lui. Il se fait tout petit pour que personne n'ait peur de s'approcher.", "fruit": "Demandons un cœur simple, qui sait se détacher des biens."},
+{"nom": "La Présentation au Temple", "ref": "Lc 2, 30-32", "sens": "Marie et Joseph présentent l'enfant au Temple, comme le veut la loi. Le vieux Syméon l'attendait depuis longtemps. Il reconnaît dans cet enfant la lumière du monde.", "fruit": "Demandons l'obéissance et la pureté du cœur."},
+{"nom": "Le Recouvrement de Jésus au Temple", "ref": "Lc 2, 46", "sens": "Pendant trois jours, Marie et Joseph cherchent Jésus avec angoisse. Ils le retrouvent dans la maison de son Père. Il nous arrive aussi de croire que nous l'avons perdu.", "fruit": "Demandons de chercher Jésus en toute chose."}
+]},
+{"nom": "lumineux", "jours": [4], "mysteres": [
+{"nom": "Le Baptême de Jésus", "ref": "Mt 3, 16-17", "sens": "Jésus descend dans l'eau du Jourdain, au milieu des pécheurs. Le Père le nomme son Fils bien-aimé. Par notre baptême, nous sommes devenus enfants de Dieu, nous aussi.", "fruit": "Demandons d'être fidèles à notre baptême."},
+{"nom": "Les Noces de Cana", "ref": "Jn 2, 5", "sens": "Marie remarque que le vin manque, et elle le dit à son fils. Jésus change l'eau en vin, et ses disciples croient en lui. Elle continue de lui parler de ce qui nous manque.", "fruit": "Demandons la confiance en Marie, qui nous conduit à Jésus."},
+{"nom": "L'Annonce du Royaume de Dieu", "ref": "Mc 1, 15", "sens": "Jésus parcourt la Galilée. Il annonce que Dieu est tout proche, il guérit et il pardonne. Il nous appelle à changer de direction et à croire à la Bonne Nouvelle.", "fruit": "Demandons la conversion du cœur."},
+{"nom": "La Transfiguration", "ref": "Mt 17, 5", "sens": "Sur la montagne, le visage de Jésus devient brillant comme le soleil. Avant la nuit de la Passion, il laisse voir sa gloire à trois disciples. Le Père nous demande une seule chose : l'écouter.", "fruit": "Demandons le goût de la prière et de la sainteté."},
+{"nom": "L'Institution de l'Eucharistie", "ref": "Lc 22, 19", "sens": "Le soir du dernier repas, Jésus prend le pain et le donne : ceci est mon corps. Il reste avec nous dans l'Eucharistie. À chaque messe, il se donne encore.", "fruit": "Demandons l'amour de l'Eucharistie."}
+]},
+{"nom": "douloureux", "jours": [2, 5], "mysteres": [
+{"nom": "L'Agonie de Jésus au jardin des Oliviers", "ref": "Mt 26, 39", "sens": "Dans la nuit, Jésus est saisi de tristesse, et ses amis se sont endormis. Il dit à son Père sa peur, puis sa confiance. Il connaît nos nuits de l'intérieur.", "fruit": "Demandons le regret de nos péchés et l'abandon à la volonté du Père."},
+{"nom": "La Flagellation", "ref": "Jn 19, 1", "sens": "Jésus, innocent, est livré aux coups. Il ne répond pas à la violence par la violence. Il se tient aux côtés de tous ceux que l'on maltraite.", "fruit": "Demandons la maîtrise de nous-mêmes, et prions pour les victimes de la violence."},
+{"nom": "Le Couronnement d'épines", "ref": "Mt 27, 29", "sens": "Les soldats se moquent de Jésus et le déguisent en roi. Il est pourtant le vrai roi, celui qui règne en aimant. Il supporte l'humiliation sans mépriser personne.", "fruit": "Demandons le courage face aux moqueries."},
+{"nom": "Le Portement de la Croix", "ref": "Jn 19, 17", "sens": "Jésus porte lui-même sa croix sur le chemin du Calvaire. Simon de Cyrène est appelé à l'aider. Nous pouvons nous aussi alléger la croix de quelqu'un.", "fruit": "Demandons la patience dans les épreuves."},
+{"nom": "La Crucifixion et la mort de Jésus", "ref": "Lc 23, 46", "sens": "Sur la croix, Jésus pardonne et remet son esprit entre les mains du Père. Marie est là, debout. Il nous aime jusqu'au bout.", "fruit": "Demandons d'aimer Dieu davantage, et prions pour les mourants."}
+]},
+{"nom": "glorieux", "jours": [0, 3], "mysteres": [
+{"nom": "La Résurrection", "ref": "Mt 28, 5-6", "sens": "Au matin, le tombeau est vide. Jésus est vivant, et la mort n'a pas le dernier mot. Toute notre foi repose sur cette nouvelle.", "fruit": "Demandons une foi vivante."},
+{"nom": "L'Ascension", "ref": "Ac 1, 9", "sens": "Jésus ressuscité retourne vers son Père. Il ne nous abandonne pas : il nous prépare une place et nous confie sa mission sur la terre.", "fruit": "Demandons l'espérance et le désir du ciel."},
+{"nom": "La Pentecôte", "ref": "Ac 2, 4", "sens": "Les disciples prient avec Marie quand l'Esprit Saint descend sur eux. Leur peur devient courage, et ils sortent annoncer l'Évangile. Le même Esprit nous est donné.", "fruit": "Demandons les dons de l'Esprit Saint."},
+{"nom": "L'Assomption de Marie", "ref": "1 Co 15, 22-23", "sens": "Au terme de sa vie terrestre, Marie est élevée au ciel, corps et âme. Elle participe déjà pleinement à la résurrection de son fils. En elle, nous voyons ce que Dieu nous promet.", "fruit": "Demandons la grâce d'une sainte mort."},
+{"nom": "Le Couronnement de Marie au ciel", "ref": "Ap 12, 1", "sens": "Dieu élève les humbles. Celle qui s'était dite la servante du Seigneur est honorée comme reine du ciel et de la terre. Et cette reine est notre mère, qui prie pour nous.", "fruit": "Demandons la confiance en Marie et la persévérance jusqu'au bout."}
+]}
+]
+}

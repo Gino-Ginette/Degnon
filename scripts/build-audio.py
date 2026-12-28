@@ -2,7 +2,8 @@
 
 Usage : python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL LIVRE [LIVRE:1,2...]
         (LIVRE:1,2 : ces chapitres seulement ; LIVRE!1,2 : les réenregistrer)
-        LIVRE peut être CARTE ou SITU : les explications du jeu de cartes.
+        LIVRE peut être CARTE ou SITU : les explications du jeu de cartes,
+        PRIE, DUO ou MYST : le chapelet (à une voix, à deux voix, les mystères).
         python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL --index
 
 Modèle : vits-piper-fr_FR-upmc-medium (github.com/k2-fsa/sherpa-onnx, tts-models).
@@ -87,7 +88,9 @@ def record(job):
         if not t:
             starts.append(None)
             continue
-        x = synth(model, speakable(t), voice)
+        # « ~ » : partie dite par l'autre voix.
+        x = synth(model, speakable(t.lstrip('~')), {'f': 'm', 'm': 'f'}[voice] if t[0] == '~' else voice)
+        x = x * (.12 / float(np.sqrt((x[np.abs(x) > .01] ** 2).mean())))
         x = np.concatenate([x, np.zeros(int(RATE * GAP), 'float32')])
         starts.append(round(at / RATE, 2))
         parts.append(x)
@@ -123,6 +126,13 @@ def main():
             game = json.loads((DOCS / 'data' / 'cartes.json').read_text())
             chapters = ([[c['sens'], c['geste']] for c in game['cartes']] if book == 'CARTE'
                         else [[t] for t in game['situations'].values()])
+        elif book in ('PRIE', 'DUO', 'MYST'):
+            rosary = json.loads((DOCS / 'data' / 'chapelet.json').read_text())
+            rank = ['Premier', 'Deuxième', 'Troisième', 'Quatrième', 'Cinquième']
+            chapters = ([[f"{rank[i]} mystère {s['nom']}. {m['nom']}.", m['sens'], m['fruit']]
+                         for s in rosary['series'] for i, m in enumerate(s['mysteres'])] if book == 'MYST'
+                        else [[('~' if book == 'DUO' and i else '') + t
+                               for p in rosary['prieres'].values() for i, t in enumerate(p['parties'])]])
         else:
             chapters = json.loads((DOCS / 'data' / 'segond' / f'{book}.json').read_text())
         for voice in VOICES if book in TITLES else ():
