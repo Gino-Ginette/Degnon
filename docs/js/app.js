@@ -5,6 +5,7 @@ import { Reader, supported, frenchVoices } from './speech.js';
 import { loadIndex, clipOf } from './audio.js';
 import { createViews } from './views.js';
 import { createRosary } from './chapelet.js';
+import { createLitanies } from './litanies.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -20,8 +21,10 @@ Bonne journée à tous.`;
 
 const WHO = { f: 'Voix féminine', m: 'Voix masculine', phone: 'Voix du téléphone' };
 const RATES = [0.8, 0.9, 1, 1.15, 1.3];
-const VIEWS = ['matin', 'prier', 'cartes', 'bible', 'carnet', 'chapelet'];
-let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'matin';
+const VIEWS = ['matin', 'prier', 'cartes', 'bible', 'carnet', 'chapelet', 'litanies'];
+// #litanies/lorette : l'écran, puis la prière ouverte.
+const screen = () => { const v = location.hash.slice(1).split('/')[0]; return VIEWS.includes(v) ? v : 'matin'; };
+let view = screen();
 let day = dayKey(new Date());
 let editing = null;
 let composing = false;
@@ -248,7 +251,7 @@ const context = {
   follow: (f) => { following = f; },
   open: (name) => { location.hash = name; },
 };
-const views = { ...createViews(context), chapelet: createRosary(context) };
+const views = { ...createViews(context), chapelet: createRosary(context), litanies: createLitanies(context) };
 
 async function drawDay(current) {
   const date = fromKey(day);
@@ -339,8 +342,7 @@ function shift(n) {
 }
 
 addEventListener('hashchange', () => {
-  const next = location.hash.slice(1);
-  view = VIEWS.includes(next) ? next : 'matin';
+  view = screen();
   notice('');
   draw();
   scrollTo(0, 0);

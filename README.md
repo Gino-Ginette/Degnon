@@ -22,6 +22,8 @@ groupe de prière ; elle retrouve les psaumes et les versets et les lit à voix 
   selon la situation (40 cartes, textes dans `docs/data/cartes.json`, sans IA).
 - « Chapelet » (dans « Prier ») : mystères du jour, prières et grains à suivre, à une ou
   deux voix (textes dans `docs/data/chapelet.json`).
+- « Litanies » : litanies, chapelets de libération et de la Miséricorde, invocations
+  (textes et sources dans `docs/data/litanies.json`).
 - « Bible » : tous les livres et une recherche par référence ou par mots.
 - « Carnet » : versets et prières gardés, avec sauvegarde dans un fichier.
 

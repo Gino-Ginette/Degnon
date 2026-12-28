@@ -3,7 +3,8 @@
 Usage : python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL LIVRE [LIVRE:1,2...]
         (LIVRE:1,2 : ces chapitres seulement ; LIVRE!1,2 : les réenregistrer)
         LIVRE peut être CARTE ou SITU : les explications du jeu de cartes,
-        PRIE, DUO ou MYST : le chapelet (à une voix, à deux voix, les mystères).
+        PRIE, DUO ou MYST : le chapelet (à une voix, à deux voix, les mystères),
+        LITA ou LIDUO : les litanies (à une voix, à deux voix).
         python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL --index
 
 Modèle : vits-piper-fr_FR-upmc-medium (github.com/k2-fsa/sherpa-onnx, tts-models).
@@ -126,6 +127,20 @@ def main():
             game = json.loads((DOCS / 'data' / 'cartes.json').read_text())
             chapters = ([[c['sens'], c['geste']] for c in game['cartes']] if book == 'CARTE'
                         else [[t] for t in game['situations'].values()])
+        elif book in ('LITA', 'LIDUO'):
+            # Même découpage que partsOf() dans docs/js/litanies.js.
+            other = '~' if book == 'LIDUO' else ''
+            chapters = []
+            for p in json.loads((DOCS / 'data' / 'litanies.json').read_text())['prieres']:
+                parts = []
+                for b in p['corps']:
+                    if 'texte' in b:
+                        parts += b['texte']
+                    elif 'appels' in b:
+                        parts += [t for a in b['appels'] for t in (f'{a},', f"{other}{b['repons']}.")]
+                    else:
+                        parts += [(other if i % 2 else '') + t for beads in (b['gros'], b['petits']) for i, t in enumerate(beads)]
+                chapters.append(parts)
         elif book in ('PRIE', 'DUO', 'MYST'):
             rosary = json.loads((DOCS / 'data' / 'chapelet.json').read_text())
             rank = ['Premier', 'Deuxième', 'Troisième', 'Quatrième', 'Cinquième']
