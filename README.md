@@ -18,6 +18,8 @@ groupe de prière ; elle retrouve les psaumes et les versets et les lit à voix 
 
 - « Prier » : un verset selon ce que l'on vit (19 situations, choisies à la main dans
   `docs/js/situations.js`), un guide de prière et un espace pour écrire la sienne.
+- « Cartes » : on tire une carte face cachée, elle ouvre un verset expliqué, puis éclairé
+  selon la situation (40 cartes, textes dans `docs/data/cartes.json`, sans IA).
 - « Bible » : tous les livres et une recherche par référence ou par mots.
 - « Carnet » : versets et prières gardés, avec sauvegarde dans un fichier.
 

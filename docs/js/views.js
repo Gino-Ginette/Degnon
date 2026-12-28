@@ -1,4 +1,4 @@
-// Écrans « Prier », « Bible » et « Carnet ».
+// Écrans « Prier », « Cartes », « Bible » et « Carnet ».
 import { data, loadBook, addNote } from './store.js';
 import { BOOKS, BOOK } from './books.js';
 import { VERSE_COUNTS } from './verse-counts.js';
@@ -11,8 +11,11 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 const chapterRef = (book, chapter) => ({ book, chapter, ranges: [], part: '', hebrew: book === 'PSA' ? chapter : null });
 const verseRef = (f) => ({ ...chapterRef(f.book, f.c), ranges: [{ from: f.v, endChapter: f.c, to: f.v }] });
 
+const DISTRESS = 'Ce que vous vivez compte, et vous n’avez pas à le porter en restant sans aide. Parlez-en dès maintenant à quelqu’un de confiance : un proche, un prêtre, un médecin. Si vous êtes en danger, appelez les urgences de votre pays ou demandez à quelqu’un de rester avec vous. Voici aussi une parole pour vous.';
+const UNKNOWN = 'Je n’ai pas reconnu la situation. Choisissez-la dans la liste, ou essayez avec d’autres mots.';
+
 export function createViews(ctx) {
-  const { $, el, notice, persist, loadPassage, verseList, failed, spot, redraw, start, ready, open, from } = ctx;
+  const { $, el, notice, persist, loadPassage, verseList, failed, spot, redraw, start, ready, open, from, clip } = ctx;
   const place = { book: 'PSA', chapter: 1 };
   let situation = null; // null : tous les versets proposés
   let proposal = '';
@@ -60,12 +63,12 @@ export function createViews(ctx) {
     if (inDistress(phrase)) {
       asked = 0;
       choose(SITUATIONS.find((s) => s.id === 'decouragement'));
-      notice('Ce que vous vivez compte, et vous n’avez pas à le porter en restant sans aide. Parlez-en dès maintenant à quelqu’un de confiance : un proche, un prêtre, un médecin. Si vous êtes en danger, appelez les urgences de votre pays ou demandez à quelqu’un de rester avec vous. Voici aussi une parole pour vous.');
+      notice(DISTRESS);
       scrollTo(0, 0);
       return;
     }
     const found = understand(phrase);
-    if (!found.length) { notice('Je n’ai pas reconnu la situation. Choisissez-la dans la liste, ou essayez avec d’autres mots.'); return; }
+    if (!found.length) { notice(UNKNOWN); return; }
     asked = 1;
     choose(found[0]);
   });
@@ -109,6 +112,128 @@ export function createViews(ctx) {
         } }))));
     ready();
     if (asked) { asked = 0; $('proposal').scrollIntoView({ block: 'start' }); }
+  }
+
+  // ---- Cartes ----
+  const BACK = '<svg viewBox="0 0 80 110" aria-hidden="true"><g fill="none" stroke="#7f8fd0" stroke-width="1.5"><rect x="5" y="5" width="70" height="100" rx="6"/><path d="M40 55 5 20M40 55 75 20M40 55 5 90M40 55 75 90M40 55V5M40 55v50"/></g><circle cx="40" cy="55" r="22" fill="#f3b6b0"/><circle cx="40" cy="55" r="15" fill="#fbe3dc"/><path d="M38 44h4v7h7v4h-7v12h-4V55h-7v-4h7z" fill="#c9254b"/></svg>';
+  let game = null; // { cartes, situations }
+  let card = -1; // carte retournée
+  let lit = null; // situation à éclairer
+  let turning = false;
+
+  $('my-situation').append(...SITUATIONS.map((s) => el('option', { value: s.id, textContent: s.name })));
+
+  /** Six cartes au hasard, parmi celles qui n'ont pas encore été tirées. */
+  function deal() {
+    const all = game.cartes.map((_, i) => i);
+    let left = all.filter((i) => !data.settings.drawn.includes(i));
+    if (left.length < 6) { data.settings.drawn = data.settings.drawn.slice(-6); left = all.filter((i) => !data.settings.drawn.includes(i)); }
+    for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
+    return left.slice(0, 6);
+  }
+
+  function layTable() {
+    const deck = el('div', { className: 'deck' });
+    turning = false;
+    deck.append(...deal().map((n, i) => {
+      const back = el('span', { className: 'back' });
+      back.innerHTML = BACK;
+      const b = el('button', { type: 'button', className: 'card' },
+        el('span', { className: 'inner' }, back, el('span', { className: 'front', textContent: game.cartes[n].titre })));
+      b.setAttribute('aria-label', `Carte ${i + 1}, face cachée`);
+      b.onclick = () => {
+        if (turning) return;
+        turning = true;
+        deck.classList.add('chosen');
+        b.classList.add('turned');
+        data.settings.drawn = [...data.settings.drawn, n];
+        persist();
+        setTimeout(() => {
+          card = n;
+          lit = null;
+          $('my-case').value = '';
+          // Parti sur un autre écran entre-temps : la carte attendra.
+          if (location.hash !== '#cartes') return;
+          redraw();
+          scrollTo(0, 0);
+        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 1400);
+      };
+      return b;
+    }));
+    $('table').replaceChildren(
+      el('h2', { textContent: 'Tirez une carte' }),
+      el('p', { textContent: 'Faites un instant de silence, dites au Seigneur « parle, je t’écoute », puis touchez une carte.' }),
+      deck,
+      el('p', { className: 'small', textContent: 'La carte ne prédit rien : c’est une parole de Dieu à accueillir et à prier.' }));
+  }
+
+  $('again').onclick = () => { notice(''); card = -1; lit = null; layTable(); redraw(); scrollTo(0, 0); };
+  function light(s) {
+    lit = s;
+    redraw().then(() => $('explained').scrollIntoView({ block: 'start' }));
+  }
+  $('my-situation').onchange = (e) => {
+    notice('');
+    $('my-case').value = '';
+    const s = SITUATIONS.find((x) => x.id === e.target.value);
+    if (s) light(s);
+  };
+  $('explain').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const phrase = $('my-case').value.trim();
+    if (!phrase) { $('my-case').focus(); return; }
+    notice('');
+    if (inDistress(phrase)) {
+      lit = SITUATIONS.find((s) => s.id === 'decouragement');
+      redraw();
+      notice(DISTRESS);
+      scrollTo(0, 0);
+      return;
+    }
+    const found = understand(phrase);
+    if (found.length) { light(found[0]); return; }
+    lit = null;
+    redraw().then(() => $('explained').replaceChildren(el('p', { textContent: UNKNOWN })));
+  });
+
+  async function cartes(current) {
+    let failure = false;
+    try {
+      game ??= await fetch('data/cartes.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    } catch { failure = true; }
+    if (!current()) return;
+    $('table').hidden = card >= 0;
+    $('card').hidden = card < 0;
+    if (failure || card < 0) {
+      start();
+      if (failure) $('table').replaceChildren(failed());
+      else if (turning || !$('table').querySelector('.deck')) layTable();
+      ready();
+      return;
+    }
+    const { ref, titre, sens, geste } = game.cartes[card];
+    const place = lit ? Object.keys(game.situations).indexOf(lit.id) + 1 : 0;
+    let p = null;
+    try { p = await loadPassage(toRef(ref)); } catch { /* affiché plus bas */ }
+    const [c1, c2, c3] = await Promise.all([clip('CARTE', card + 1, 1), clip('CARTE', card + 1, 2), place ? clip('SITU', place, 1) : null]);
+    if (!current()) return;
+    start();
+    $('card-face').replaceChildren(el('p', { className: 'small', textContent: 'Votre carte' }), el('h2', { textContent: titre }));
+    $('card-verse').replaceChildren(p ? passageBox(p, true) : failed());
+    const say = (text, c, title) => {
+      const node = el('p', { className: 'said', textContent: text });
+      spot(node, text, title, null, c);
+      return node;
+    };
+    $('card-sense').replaceChildren(
+      el('h3', { textContent: 'Ce que dit ce verset' }), say(sens, c1, 'Explication'),
+      el('h3', { textContent: 'Pour aujourd’hui' }), say(geste, c2, 'Pour aujourd’hui'));
+    $('my-situation').value = lit?.id ?? '';
+    if (lit) $('explained').replaceChildren(el('h3', { textContent: lit.name }), say(game.situations[lit.id], c3, lit.name));
+    else $('explained').replaceChildren();
+    ready();
+    // Après une question, « Écouter » commence par la réponse.
+    if (lit) from([...document.querySelectorAll('#card .said, #card .passage h2, #card .verse')].length - 1);
   }
 
   // ---- Bible ----
@@ -271,5 +396,5 @@ export function createViews(ctx) {
     ready();
   }
 
-  return { prier, bible, carnet };
+  return { prier, cartes, bible, carnet };
 }

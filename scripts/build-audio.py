@@ -2,6 +2,7 @@
 
 Usage : python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL LIVRE [LIVRE:1,2...]
         (LIVRE:1,2 : ces chapitres seulement ; LIVRE!1,2 : les réenregistrer)
+        LIVRE peut être CARTE ou SITU : les explications du jeu de cartes.
         python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL --index
 
 Modèle : vits-piper-fr_FR-upmc-medium (github.com/k2-fsa/sherpa-onnx, tts-models).
@@ -118,8 +119,13 @@ def main():
     for arg in books:
         book, sep, only = re.match(r'(\w+)([:!]?)([\d,]*)$', arg).groups()
         only = {int(n) for n in only.split(',') if n}
-        chapters = json.loads((DOCS / 'data' / 'segond' / f'{book}.json').read_text())
-        for voice in VOICES:
+        if book in ('CARTE', 'SITU'):
+            game = json.loads((DOCS / 'data' / 'cartes.json').read_text())
+            chapters = ([[c['sens'], c['geste']] for c in game['cartes']] if book == 'CARTE'
+                        else [[t] for t in game['situations'].values()])
+        else:
+            chapters = json.loads((DOCS / 'data' / 'segond' / f'{book}.json').read_text())
+        for voice in VOICES if book in TITLES else ():
             jobs.append((model, work, voice, f'{book}T-0', [TITLES[book].format(i + 1) for i in range(len(chapters))], False))
         for i, verses in enumerate(chapters):
             if not only or i + 1 in only:

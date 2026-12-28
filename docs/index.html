@@ -41,6 +41,7 @@
 <nav id="tabs" aria-label="Écrans">
   <a href="#matin">Ce matin</a>
   <a href="#prier">Prier</a>
+  <a href="#cartes">Cartes</a>
   <a href="#bible">Bible</a>
   <a href="#carnet">Carnet</a>
 </nav>
@@ -69,6 +70,24 @@
     <button id="surprise" type="button">Proposez-moi un verset au hasard</button>
     <div id="situations" class="chips" role="group" aria-label="Situations"></div>
     <div id="proposal"></div>
+  </div>
+
+  <div id="v-cartes" hidden>
+    <div id="table"></div>
+    <div id="card" hidden>
+      <div id="card-face"></div>
+      <div id="card-verse"></div>
+      <div id="card-sense"></div>
+      <form id="explain">
+        <h2>Et dans ma situation ?</h2>
+        <label for="my-case">Dites ce que vous vivez</label>
+        <div class="field"><input id="my-case" type="text" autocomplete="off" placeholder="Par exemple : je dois faire un choix"><button class="primary" type="submit">Expliquez-moi</button></div>
+        <label for="my-situation">Ou choisissez une situation</label>
+        <select id="my-situation"><option value="">Choisir…</option></select>
+      </form>
+      <div id="explained"></div>
+      <div class="row card-end"><button id="again" type="button">Tirer une autre carte</button></div>
+    </div>
   </div>
 
   <div id="v-bible" hidden>

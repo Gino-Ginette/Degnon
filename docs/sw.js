@@ -1,9 +1,9 @@
 // Rend l'application et toute la Bible disponibles hors connexion.
 // Changer VERSION à chaque mise en ligne.
-const VERSION = 'degnon-4';
+const VERSION = 'degnon-5';
 const BOOKS = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH TOB JDT EST 1MA 2MA JOB PSA PRO ECC SNG WIS SIR ISA JER LAM BAR EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
 const CRAMPON_ONLY = ['TOB', 'JDT', '1MA', '2MA', 'WIS', 'SIR', 'BAR'];
-const FILES = ['./', 'styles.css', 'manifest.webmanifest', 'fonts/literata.woff2',
+const FILES = ['./', 'styles.css', 'data/cartes.json', 'manifest.webmanifest', 'fonts/literata.woff2',
   'audio/f/index.json', 'audio/m/index.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['app', 'books', 'message', 'references', 'speech', 'store', 'verse-counts', 'segond-counts', 'audio', 'views', 'situations'].map((f) => `js/${f}.js`),
   ...BOOKS.map((id) => `data/bible/${id}.json`),

@@ -19,7 +19,7 @@ Bonne journée à tous.`;
 
 const WHO = { f: 'Voix féminine', m: 'Voix masculine', phone: 'Voix du téléphone' };
 const RATES = [0.8, 0.9, 1, 1.15, 1.3];
-const VIEWS = ['matin', 'prier', 'bible', 'carnet'];
+const VIEWS = ['matin', 'prier', 'cartes', 'bible', 'carnet'];
 let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'matin';
 let day = dayKey(new Date());
 let editing = null;
@@ -235,6 +235,11 @@ const views = createViews({
   start: () => { spots = []; },
   ready,
   from: (i) => { reader.index = i; },
+  // Voix enregistrée d'une explication, ou null.
+  clip: async (book, n, part) => {
+    const who = data.settings.reader;
+    return who === 'phone' ? null : clipOf(await loadIndex(who), who, book, n, part);
+  },
   open: (name) => { location.hash = name; },
 });
 
