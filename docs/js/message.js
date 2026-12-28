@@ -74,6 +74,7 @@ export function speakable(line) {
 /** Texte biblique destiné à la voix : sans indications musicales ni crochets. */
 export const speakableVerse = (t) => t
   .replace(/\s*[—–-]?\s*(?:Higgaion\.?\s*)?(?:Séla|Sélah)\s*\.?/g, ' ')
+  .replace(/-\s*Pause\./g, ' ')
   .replace(/[[\]"«»“”]/g, ' ')
   .replace(/\s+/g, ' ')
   .trim();

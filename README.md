@@ -9,12 +9,19 @@ groupe de prière ; elle retrouve les psaumes et les versets et les lit à voix 
 - Reconnaissance des références (« Ps 22 ; Jn 3, 16-18 ») dans un message.
 - Bible Louis Segond 1910, complétée par Crampon 1923 pour les livres propres au canon catholique.
 - Psaumes : numérotation des bibles ou de la messe.
-- Deux voix enregistrées au choix, féminine ou masculine, pour les psaumes et les évangiles ;
+- Deux voix enregistrées au choix, féminine ou masculine, pour les psaumes et le Nouveau Testament ;
   voix du téléphone pour le reste.
 - Messages rangés par jour, gardés uniquement sur l'appareil.
 - Installable sur le téléphone et utilisable hors connexion une fois mise en ligne (HTTPS).
 
-À venir : 2. parcourir la Bible et prier avec elle ; 3. compagnon de prière (IA).
+## Étape 2 (en place)
+
+- « Prier » : un verset selon ce que l'on vit (19 situations, choisies à la main dans
+  `docs/js/situations.js`), un guide de prière et un espace pour écrire la sienne.
+- « Bible » : tous les livres et une recherche par référence ou par mots.
+- « Carnet » : versets et prières gardés, avec sauvegarde dans un fichier.
+
+À venir : 3. compagnon de prière (IA) pour expliquer les textes.
 
 ## Développement
 

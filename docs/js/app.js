@@ -1,8 +1,9 @@
-import { data, save, dayKey, fromKey, entriesOf, addEntry, loadBook } from './store.js';
+import { data, save, dayKey, fromKey, entriesOf, addEntry, loadBook, isFavorite, toggleFavorite, backup, restore } from './store.js';
 import { parseMessage, alreadyQuoted, speakable, speakableVerse } from './message.js';
 import { resolve, label, spokenLabel, liturgicalNumber } from './references.js';
 import { Reader, supported, frenchVoices } from './speech.js';
 import { loadIndex, clipOf } from './audio.js';
+import { createViews } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -18,6 +19,8 @@ Bonne journée à tous.`;
 
 const WHO = { f: 'Voix féminine', m: 'Voix masculine', phone: 'Voix du téléphone' };
 const RATES = [0.8, 0.9, 1, 1.15, 1.3];
+const VIEWS = ['matin', 'prier', 'bible', 'carnet'];
+let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'matin';
 let day = dayKey(new Date());
 let editing = null;
 let composing = false;
@@ -59,7 +62,7 @@ const reader = new Reader({
     if (navigator.mediaSession) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
   },
   end() {
-    for (const s of spots) s.entry.heard = true;
+    for (const s of spots) if (s.entry) s.entry.heard = true;
     persist();
     reader.index = 0;
     reader.part = 0;
@@ -107,21 +110,10 @@ function psalmNote(segments) {
   return `${nums.map(liturgicalNumber).join(' et ')} à la messe`;
 }
 
-async function drawPassage(entry, block, n, wordsRead) {
-  const { ref } = block;
+/** Texte, voix et étiquettes d'une référence. */
+async function loadPassage(ref) {
   const { bible, segments, adjusted } = resolve(ref, data.settings.psalms, data.settings.bible);
-  const title = label(ref);
-  const box = el('section', { className: 'passage' });
-  const head = el('h2', { textContent: title });
-  box.append(head);
-
-  let chapters;
-  try {
-    chapters = await loadBook(bible, ref.book);
-  } catch {
-    box.append(el('p', { className: 'small', textContent: "Ce passage n'a pas pu être chargé. Vérifiez votre connexion puis rouvrez l'application." }));
-    return () => box;
-  }
+  const chapters = await loadBook(bible, ref.book);
 
   const verses = segments.flatMap((s) => {
     const all = chapters[s.chapter - 1].map((text, i) => ({ c: s.chapter, v: i + 1, text })).filter((v) => v.text);
@@ -129,18 +121,63 @@ async function drawPassage(entry, block, n, wordsRead) {
     // Segond joint le titre du psaume à son premier verset.
     return some.length ? some : all.slice(0, 1);
   });
-  const quoted = alreadyQuoted(block.following, verses.map((v) => v.text).join(' '));
-  // Si le message n'est pas lu, le passage l'est toujours dans la Bible.
-  const on = entry.choice[n] ?? !(quoted && wordsRead);
   const who = data.settings.reader;
   const index = who !== 'phone' && bible === 'segond' ? await loadIndex(who) : null;
   const clips = verses.map((v) => clipOf(index, who, ref.book, v.c, v.v));
+  const titleClip = clips[0] && clipOf(index, who, `${ref.book}T`, 0, ref.hebrew || ref.chapter);
+  const notes = [];
+  if (bible !== data.settings.bible) notes.push('Lu dans la Bible Crampon : ce texte n’est pas dans Louis Segond.');
+  if (adjusted) notes.push('Les versets sont numérotés un peu autrement dans cette Bible.');
+  if (who !== 'phone' && clips.some((c) => !c)) notes.push('Pas encore enregistré : lu par la voix du téléphone.');
+  return { ref, title: label(ref), bible, segments, verses, clips, titleClip, notes };
+}
+
+const star = (on) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"${on ? ' class="on"' : ''}/></svg>`;
+
+/** Versets d'un passage, prêts à être touchés, écoutés et gardés. */
+function verseList(p, entry) {
+  const list = el('div', { className: 'verses' });
+  const several = new Set(p.verses.map((v) => v.c)).size > 1;
+  let chapter = 0;
+  for (const [i, v] of p.verses.entries()) {
+    const psalm = p.ref.book === 'PSA';
+    if (several && v.c !== chapter) list.append(el('h3', { textContent: `${psalm ? 'Psaume' : 'Chapitre'} ${v.c}${psalm ? ' (numéro de la Bible)' : ''}` }));
+    chapter = v.c;
+    const line = el('p', { className: 'verse' }, el('sup', { textContent: v.v }), v.text);
+    spot(line, speakableVerse(v.text), p.title, entry, p.clips[i]);
+    const fav = { book: p.ref.book, c: v.c, v: v.v, bible: p.bible };
+    const keep = el('button', { type: 'button', className: 'keep' });
+    const show = () => {
+      const on = isFavorite(fav);
+      keep.innerHTML = star(on);
+      keep.setAttribute('aria-pressed', on);
+      keep.setAttribute('aria-label', `${on ? 'Retirer du' : 'Garder dans le'} carnet, verset ${v.v}`);
+    };
+    keep.onclick = () => { toggleFavorite(fav); persist(); show(); };
+    show();
+    list.append(el('div', { className: 'line' }, line, keep));
+  }
+  return list;
+}
+
+const failed = () => el('p', { className: 'small', textContent: "Ce passage n'a pas pu être chargé. Vérifiez votre connexion puis rouvrez l'application." });
+
+async function drawPassage(entry, block, n, wordsRead) {
+  const { ref } = block;
+  const box = el('section', { className: 'passage' });
+  const head = el('h2', { textContent: label(ref) });
+  box.append(head);
+  let p;
+  try { p = await loadPassage(ref); } catch { box.append(failed()); return () => box; }
+  const quoted = alreadyQuoted(block.following, p.verses.map((v) => v.text).join(' '));
+  // Si le message n'est pas lu, le passage l'est toujours dans la Bible.
+  const on = entry.choice[n] ?? !(quoted && wordsRead);
 
   // Rendu différé : les points de lecture doivent être créés dans l'ordre.
   return () => {
     const row = el('div', { className: 'row' });
     if (ref.book === 'PSA') {
-      row.append(el('span', { className: 'small', textContent: psalmNote(segments) }));
+      row.append(el('span', { className: 'small', textContent: psalmNote(p.segments) }));
       if (!ref.hebrew && ref.chapter > 8 && ref.chapter < 148) {
         row.append(el('button', { type: 'button', textContent: 'Pas le bon psaume ?', onclick: () => {
           data.settings.psalms = data.settings.psalms === 'liturgie' ? 'hebraique' : 'liturgie';
@@ -157,32 +194,51 @@ async function drawPassage(entry, block, n, wordsRead) {
         draw();
       } }));
     }
-    if (bible !== data.settings.bible) row.append(el('span', { className: 'small', textContent: 'Lu dans la Bible Crampon : ce texte n’est pas dans Louis Segond.' }));
-    if (adjusted) row.append(el('span', { className: 'small', textContent: 'Les versets sont numérotés un peu autrement dans cette Bible.' }));
-    if (on && who !== 'phone' && clips.some((c) => !c)) row.append(el('span', { className: 'small', textContent: 'Pas encore enregistré : lu par la voix du téléphone.' }));
+    row.append(...p.notes.map((t) => el('span', { className: 'small', textContent: t })));
     if (row.childNodes.length) box.append(row);
     box.classList.toggle('off', !on);
     if (!on) return box;
 
-    spot(head, spokenLabel(ref), title, entry, clips[0] && clipOf(index, who, `${ref.book}T`, 0, ref.hebrew || ref.chapter));
-    const list = el('div', { className: 'verses' });
-    const several = new Set(verses.map((v) => v.c)).size > 1;
-    let chapter = 0;
-    for (const [i, v] of verses.entries()) {
-      if (several && v.c !== chapter) list.append(el('h3', { textContent: `${ref.book === 'PSA' ? 'Psaume' : 'Chapitre'} ${v.c}${ref.book === 'PSA' ? ' (numéro de la Bible)' : ''}` }));
-      chapter = v.c;
-      const p = el('p', { className: 'verse' }, el('sup', { textContent: v.v }), v.text);
-      spot(p, speakableVerse(v.text), title, entry, clips[i]);
-      list.append(p);
-    }
-    box.append(list);
+    spot(head, spokenLabel(ref), p.title, entry, p.titleClip);
+    box.append(verseList(p, entry));
     return box;
   };
 }
 
+/** Remet le lecteur à neuf une fois l'écran dessiné. */
+function ready() {
+  reader.load(spots);
+  $('who').textContent = WHO[data.settings.reader];
+  $('player').hidden = !spots.length;
+  const mute = !supported && spots.every((s) => !s.clip);
+  $('play').disabled = mute;
+  $('now').textContent = spots.length ? 'Prêt à lire' : '';
+  if (mute && spots.length) notice("Ce navigateur ne sait pas lire à voix haute. Ouvrez l'application dans Chrome ou Safari.");
+}
+
 async function draw() {
   const turn = ++drawing;
+  const current = () => turn === drawing;
   reader.stop();
+  document.body.dataset.view = view;
+  for (const v of VIEWS) $(`v-${v}`).hidden = v !== view;
+  for (const a of document.querySelectorAll('#tabs a')) {
+    if (a.hash === `#${view}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  if (view === 'matin') await drawDay(current);
+  else await views[view](current);
+}
+
+const views = createViews({
+  $, el, notice, persist, loadPassage, verseList, failed, spot,
+  redraw: () => draw(),
+  start: () => { spots = []; },
+  ready,
+  from: (i) => { reader.index = i; },
+  open: (name) => { location.hash = name; },
+});
+
+async function drawDay(current) {
   const date = fromKey(day);
   const today = dayKey(new Date());
   const text = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -198,17 +254,17 @@ async function draw() {
   $('add').hidden = !entries.length || composing;
 
   // Charge d'abord tous les passages, puis dessine d'un seul coup.
-  const ready = await Promise.all(entries.map(async (entry) => {
+  const drawn = await Promise.all(entries.map(async (entry) => {
     let n = 0;
     const parsed = parseMessage(entry.raw);
     const { reader: who, words } = data.settings;
     const wordsRead = who === 'phone' || words === 'oui' || !parsed.some((b) => b.type === 'passage');
     return { entry, wordsRead, blocks: await Promise.all(parsed.map((b) => (b.type === 'text' ? b : drawPassage(entry, b, n++, wordsRead)))) };
   }));
-  if (turn !== drawing) return;
+  if (!current()) return;
 
   spots = [];
-  $('reading').replaceChildren(...ready.map(({ entry, blocks, wordsRead }) => el('article', {},
+  $('reading').replaceChildren(...drawn.map(({ entry, blocks, wordsRead }) => el('article', {},
     ...blocks.map((b) => {
       if (typeof b === 'function') return b();
       const p = el('p', { className: 'said', textContent: b.text });
@@ -219,13 +275,7 @@ async function draw() {
       el('button', { type: 'button', textContent: 'Modifier', onclick: () => compose(entry) }),
       el('button', { type: 'button', textContent: 'Supprimer', onclick: () => remove(entry) })))));
 
-  reader.load(spots);
-  $('who').textContent = WHO[data.settings.reader];
-  $('player').hidden = !spots.length;
-  const mute = !supported && spots.every((s) => !s.clip);
-  $('play').disabled = mute;
-  $('now').textContent = spots.length ? 'Prêt à lire' : '';
-  if (mute && spots.length) notice("Ce navigateur ne sait pas lire à voix haute. Ouvrez l'application dans Chrome ou Safari.");
+  ready();
 }
 
 // ---- Saisie ----
@@ -276,6 +326,14 @@ function shift(n) {
   go(dayKey(d));
 }
 
+addEventListener('hashchange', () => {
+  const next = location.hash.slice(1);
+  view = VIEWS.includes(next) ? next : 'matin';
+  notice('');
+  draw();
+  scrollTo(0, 0);
+});
+
 $('compose').addEventListener('submit', (e) => { e.preventDefault(); submit($('raw').value); });
 $('example').onclick = () => { $('raw').value = EXAMPLE; $('raw').focus(); };
 $('cancel').onclick = () => { closeCompose(); draw(); };
@@ -303,7 +361,7 @@ $('open-days').onclick = () => {
   const keys = [...new Set(data.entries.map((e) => e.date))].sort().reverse();
   $('days-list').replaceChildren(...keys.map((k) => {
     const heard = entriesOf(k).every((e) => e.heard);
-    return el('li', {}, el('button', { type: 'button', onclick: () => { $('days').close(); go(k); } },
+    return el('li', {}, el('button', { type: 'button', onclick: () => { $('days').close(); if (view !== 'matin') location.hash = 'matin'; go(k); } },
       el('span', { textContent: fromKey(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }),
       el('span', { className: heard ? '' : 'todo', textContent: heard ? 'Écouté' : 'À écouter' })));
   }));
@@ -324,6 +382,24 @@ function fillVoices() {
     : [el('option', { value: '', textContent: 'Voix française par défaut' })]));
   if (voices.some((v) => v.voiceURI === data.settings.voice)) $('voice').value = data.settings.voice;
 }
+
+// ---- Sauvegarde ----
+$('backup').onclick = () => {
+  const url = URL.createObjectURL(new Blob([backup()], { type: 'application/json' }));
+  el('a', { href: url, download: `degnon-${dayKey(new Date())}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+$('restore').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const added = restore(await file.text());
+  $('settings').close();
+  if (added === null) { notice("Ce fichier n'est pas une sauvegarde de Dêgnon."); return; }
+  persist();
+  draw();
+  notice(added ? `Sauvegarde ajoutée : ${added} élément${added > 1 ? 's' : ''}.` : 'Tout était déjà sur ce téléphone.');
+};
 
 // ---- Voix enregistrées ----
 async function chooseReader(who) {
@@ -364,6 +440,7 @@ addEventListener('pagehide', () => reader.stop());
 const shared = new URLSearchParams(location.search).get('text');
 if (shared) {
   history.replaceState(null, '', location.pathname);
+  view = 'matin';
   composing = true;
   $('raw').value = shared;
 }

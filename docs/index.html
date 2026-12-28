@@ -32,15 +32,22 @@
     <button id="open-days" type="button">Mes jours</button>
     <button id="open-settings" type="button">Réglages</button>
   </div>
-  <nav aria-label="Jour affiché">
+  <nav id="days-nav" aria-label="Jour affiché">
     <button id="prev-day" type="button" aria-label="Jour précédent">‹</button>
     <p id="day" aria-live="polite"></p>
     <button id="next-day" type="button" aria-label="Jour suivant">›</button>
   </nav>
 </header>
+<nav id="tabs" aria-label="Écrans">
+  <a href="#matin">Ce matin</a>
+  <a href="#prier">Prier</a>
+  <a href="#bible">Bible</a>
+  <a href="#carnet">Carnet</a>
+</nav>
 
 <main>
   <p id="notice" role="status" hidden></p>
+  <div id="v-matin">
   <form id="compose">
     <label for="raw" id="compose-title">Collez le message de votre groupe</label>
     <textarea id="raw" rows="6" placeholder="Par exemple : Ps 22 ; Jn 3, 16-18"></textarea>
@@ -52,6 +59,43 @@
   </form>
   <div id="reading"></div>
   <button id="add" type="button" hidden>Ajouter un autre message</button>
+  </div>
+
+  <div id="v-prier" hidden>
+    <form id="ask">
+      <label for="feeling">Qu’est-ce que vous vivez en ce moment ?</label>
+      <div class="field"><input id="feeling" type="text" autocomplete="off" placeholder="Par exemple : je suis découragée"><button class="primary" type="submit">Trouver un verset</button></div>
+    </form>
+    <button id="surprise" type="button">Proposez-moi un verset au hasard</button>
+    <div id="situations" class="chips" role="group" aria-label="Situations"></div>
+    <div id="proposal"></div>
+  </div>
+
+  <div id="v-bible" hidden>
+    <form id="search">
+      <label for="query">Chercher dans la Bible</label>
+      <div class="field"><input id="query" type="search" autocomplete="off" placeholder="Jn 3, 16 ou « lumière du monde »"><button class="primary" type="submit">Chercher</button></div>
+    </form>
+    <div id="results"></div>
+    <div id="picker">
+      <label for="book">Livre</label><select id="book"></select>
+      <label for="chapter">Chapitre</label><select id="chapter"></select>
+    </div>
+    <div id="chapter-text"></div>
+    <div class="row pages"><button id="prev-chapter" type="button">Chapitre précédent</button><button id="next-chapter" type="button">Chapitre suivant</button></div>
+  </div>
+
+  <div id="v-carnet" hidden>
+    <form id="note">
+      <label for="note-text">Écrire une prière</label>
+      <textarea id="note-text" rows="4" placeholder="Seigneur…"></textarea>
+      <div class="row"><button class="primary" type="submit">Garder dans mon carnet</button></div>
+    </form>
+    <h2>Mes prières</h2>
+    <div id="notes"></div>
+    <h2>Mes versets</h2>
+    <div id="favorites"></div>
+  </div>
 </main>
 
 <section id="player" aria-label="Lecture" hidden>
@@ -107,6 +151,9 @@
   <button id="try" type="button">Écouter un essai</button>
   <p class="small">Les voix viennent de votre téléphone. Vous pouvez en installer d’autres, souvent plus douces, dans ses réglages de synthèse vocale.</p>
   </details>
+  <h3>Sauvegarde</h3>
+  <p class="small">Vos messages et votre carnet ne sont que sur ce téléphone. Gardez une copie de temps en temps.</p>
+  <div class="row"><button id="backup" type="button">Enregistrer une copie</button><label class="button" for="restore">Reprendre une copie</label><input id="restore" type="file" accept="application/json,.json"></div>
   <p class="small">Bibles : Louis Segond 1910 et Crampon 1923, domaine public. Louis Segond ne contient pas Tobie, Judith, les Maccabées, la Sagesse, le Siracide ni Baruch : ils sont lus dans Crampon. Voix de synthèse : corpus UPMC Jessica et Pierre, licence CC BY-SA 4.0. Vos messages restent sur cet appareil.</p>
   <button class="close" type="button">Fermer</button>
 </dialog>

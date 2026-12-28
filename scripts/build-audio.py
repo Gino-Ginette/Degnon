@@ -1,6 +1,7 @@
 """Enregistre des livres de la Bible Louis Segond avec les deux voix de l'application.
 
-Usage : python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL LIVRE [LIVRE...]
+Usage : python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL LIVRE [LIVRE:1,2...]
+        (LIVRE:1,2 : ces chapitres seulement ; LIVRE!1,2 : les réenregistrer)
         python build-audio.py DOSSIER_DU_MODELE DOSSIER_DE_TRAVAIL --index
 
 Modèle : vits-piper-fr_FR-upmc-medium (github.com/k2-fsa/sherpa-onnx, tts-models).
@@ -16,18 +17,41 @@ VOICES = {'f': 0, 'm': 1}  # Jessica, Pierre
 SPEED = 0.83
 GAP = 0.7  # silence après chaque verset, en secondes
 RATE = 22050
-GOSPELS = {'MAT': 'Matthieu', 'MRK': 'Marc', 'LUK': 'Luc', 'JHN': 'Jean'}
+TITLES = {
+    'PSA': 'Psaume {}.',
+    'DEU': 'Deutéronome, chapitre {}.', 'JOS': 'Livre de Josué, chapitre {}.', 'PRO': 'Livre des Proverbes, chapitre {}.',
+    'ISA': 'Livre d’Isaïe, chapitre {}.', 'JER': 'Livre de Jérémie, chapitre {}.', 'LAM': 'Livre des Lamentations, chapitre {}.',
+    'HAB': 'Livre d’Habacuc, chapitre {}.',
+    'MAT': 'Évangile selon saint Matthieu, chapitre {}.', 'MRK': 'Évangile selon saint Marc, chapitre {}.',
+    'LUK': 'Évangile selon saint Luc, chapitre {}.', 'JHN': 'Évangile selon saint Jean, chapitre {}.',
+    'ACT': 'Actes des Apôtres, chapitre {}.', 'ROM': 'Lettre de saint Paul aux Romains, chapitre {}.',
+    '1CO': 'Première lettre de saint Paul aux Corinthiens, chapitre {}.',
+    '2CO': 'Deuxième lettre de saint Paul aux Corinthiens, chapitre {}.',
+    'GAL': 'Lettre de saint Paul aux Galates, chapitre {}.', 'EPH': 'Lettre de saint Paul aux Éphésiens, chapitre {}.',
+    'PHP': 'Lettre de saint Paul aux Philippiens, chapitre {}.', 'COL': 'Lettre de saint Paul aux Colossiens, chapitre {}.',
+    '1TH': 'Première lettre de saint Paul aux Thessaloniciens, chapitre {}.',
+    '2TH': 'Deuxième lettre de saint Paul aux Thessaloniciens, chapitre {}.',
+    '1TI': 'Première lettre de saint Paul à Timothée, chapitre {}.',
+    '2TI': 'Deuxième lettre de saint Paul à Timothée, chapitre {}.',
+    'TIT': 'Lettre de saint Paul à Tite, chapitre {}.', 'PHM': 'Lettre de saint Paul à Philémon.',
+    'HEB': 'Lettre aux Hébreux, chapitre {}.', 'JAS': 'Lettre de saint Jacques, chapitre {}.',
+    '1PE': 'Première lettre de saint Pierre, chapitre {}.', '2PE': 'Deuxième lettre de saint Pierre, chapitre {}.',
+    '1JN': 'Première lettre de saint Jean, chapitre {}.', '2JN': 'Deuxième lettre de saint Jean.',
+    '3JN': 'Troisième lettre de saint Jean.', 'JUD': 'Lettre de saint Jude.', 'REV': 'Apocalypse, chapitre {}.',
+}
 
-ACUTE = re.compile(r'\bE(?=t[eéaoh]|g[ylr]|l(?:i|e[vé]|é|è|o)|sa[ïi]|c[rho]|p[hreo]|d[eo]|z[ée]|v[ae]|mu\b|no|be)')
+ACUTE = re.compile(r'\bE(?=t[eéaoh]|ti|ra|n[ée]e|sa[üu]|g[ylr]|l(?:i|e[vé]|é|è|o|y|am)|sa[ïi]|c[rho]|p[ahreo]|cl|d[eo]|z[ée]|v[aeio]|mu\b|no|be)')
 
 
 def speakable(t):
     """L'édition de 1910 omet les accents sur les capitales et les ligatures."""
+    t = re.sub(r'-\s*Pause\.', '', t)  # indication musicale, à ne pas prononcer
     t = re.sub(r'\bEtes\b', 'Êtes', t)
     t = ACUTE.sub('É', t)
     t = re.sub(r'\bO (?=[^\W\d_])', 'Ô ', t)
-    t = re.sub(r'\bA (?=[a-zà-ÿ])', 'À ', t)
-    t = re.sub(r'(?<=[cvbn])oe(?=u)|\boe(?=[ui])', 'œ', t)
+    t = re.sub(r'\bA (?=[^\W\d_])', 'À ', t)
+    t = re.sub(r'(?<=[cvbnmh])oe(?=u)|\boe(?=[ui])', 'œ', t)
+    t = t.replace('Phoebé', 'Phébé')
     return re.sub(r'\bsoeur', 'sœur', t).replace(' -', ' ').strip()
 
 
@@ -51,11 +75,11 @@ def synth(model, text, voice):
 
 
 def record(job):
-    model, work, voice, name, texts = job
+    model, work, voice, name, texts, again = job
     import numpy as np
     mp3 = DOCS / 'audio' / voice / f'{name}.mp3'
     timing = Path(work) / f'{voice}-{name}.json'
-    if mp3.exists() and timing.exists():
+    if mp3.exists() and timing.exists() and not again:
         return name
     parts, starts, at = [], [], 0
     for t in texts:
@@ -91,13 +115,15 @@ def main():
             print(voice, {b: len(c) for b, c in index.items()})
         return
     jobs = []
-    for book in books:
+    for arg in books:
+        book, sep, only = re.match(r'(\w+)([:!]?)([\d,]*)$', arg).groups()
+        only = {int(n) for n in only.split(',') if n}
         chapters = json.loads((DOCS / 'data' / 'segond' / f'{book}.json').read_text())
         for voice in VOICES:
-            title = 'Psaume {}.' if book == 'PSA' else f'Évangile selon saint {GOSPELS[book]}, chapitre {{}}.'
-            jobs.append((model, work, voice, f'{book}T-0', [title.format(i + 1) for i in range(len(chapters))]))
+            jobs.append((model, work, voice, f'{book}T-0', [TITLES[book].format(i + 1) for i in range(len(chapters))], False))
         for i, verses in enumerate(chapters):
-            jobs += [(model, work, voice, f'{book}-{i + 1}', verses) for voice in VOICES]
+            if not only or i + 1 in only:
+                jobs += [(model, work, voice, f'{book}-{i + 1}', verses, sep == '!') for voice in VOICES]
     with ProcessPoolExecutor(4) as pool:
         for n, name in enumerate(pool.map(record, jobs), 1):
             if n % 20 == 0:
