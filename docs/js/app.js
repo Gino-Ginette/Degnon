@@ -323,4 +323,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 navigator.storage?.persist?.().catch(() => {});
-navigator.serviceWorker?.register('sw.js', { type: 'module' }).catch(() => {});
+navigator.serviceWorker?.register('sw.js').catch(() => {});

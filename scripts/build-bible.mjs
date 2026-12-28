@@ -2,10 +2,10 @@
 // Usage : node scripts/build-bible.mjs FreCrampon.json
 // Source : github.com/scrollmapper/bible_databases, formats/json/FreCrampon.json
 import { readFileSync, writeFileSync } from 'node:fs';
-import { BOOKS } from '../app/js/books.js';
+import { BOOKS } from '../docs/js/books.js';
 
 const source = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-const out = new URL('../app/data/', import.meta.url);
+const out = new URL('../docs/data/', import.meta.url);
 
 // Retire les renvois d'éditeur mêlés au texte, qui n'ont pas à être lus.
 const clean = (t) => t

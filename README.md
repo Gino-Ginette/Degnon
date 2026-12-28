@@ -16,18 +16,21 @@ groupe de prière ; elle retrouve les psaumes et les versets et les lit à voix 
 
 ## Développement
 
-Aucune dépendance ni compilation : le dossier `app/` est l'application.
+Aucune dépendance ni compilation : le dossier `docs/` est l'application.
 
     npm start    # http://localhost:8080
     npm test
 
-À chaque mise en ligne, changer `VERSION` dans `app/sw.js`.
+## Mise en ligne
+
+Le dossier `docs/` se publie tel quel sur un hébergeur HTTPS (par exemple GitHub Pages,
+dossier `/docs`). À chaque mise en ligne, changer `VERSION` dans `docs/sw.js`.
 
 ## Sources
 
 - Bible : traduction Crampon, édition de 1923, domaine public, fichier `FreCrampon.json` de
   [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases).
-  `npm run build:bible -- FreCrampon.json` régénère `app/data/bible/`.
+  `npm run build:bible -- FreCrampon.json` régénère `docs/data/bible/`.
   Cette Bible suit la numérotation hébraïque des psaumes. Quelques chapitres comptent un verset
   de moins que les éditions actuelles : l'application le signale.
-- Police : Literata, licence dans `app/fonts/`.
+- Police : Literata, licence dans `docs/fonts/`.

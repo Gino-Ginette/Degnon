@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMessage, alreadyQuoted, speakable, chunks, speakableVerse } from '../app/js/message.js';
+import { parseMessage, alreadyQuoted, speakable, chunks, speakableVerse } from '../docs/js/message.js';
 
 const shape = (raw) => parseMessage(raw).map((b) => (b.type === 'text' ? b.text : `[${b.ref.book} ${b.ref.chapter}]`));
 

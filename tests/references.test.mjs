@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { findReferences, resolve, label, spokenLabel } from '../app/js/references.js';
-import { BOOKS } from '../app/js/books.js';
+import { findReferences, resolve, label, spokenLabel } from '../docs/js/references.js';
+import { BOOKS } from '../docs/js/books.js';
 
 const labels = (t) => findReferences(t).map(label);
 const where = (t, n) => findReferences(t).flatMap((r) => resolve(r, n).segments.map((s) => `${r.book} ${s.chapter}:${s.from}-${s.to}`));
@@ -77,7 +77,7 @@ test('étiquette parlée', () => {
 test('73 livres, aucun verset vide', () => {
   assert.equal(BOOKS.length, 73);
   for (const b of BOOKS) {
-    const chapters = JSON.parse(readFileSync(new URL(`../app/data/bible/${b.id}.json`, import.meta.url)));
+    const chapters = JSON.parse(readFileSync(new URL(`../docs/data/bible/${b.id}.json`, import.meta.url)));
     assert.ok(chapters.length && chapters.every((c) => c.length && c.every((v) => v.trim())), b.name);
   }
 });
