@@ -1,0 +1,326 @@
+import { data, save, dayKey, fromKey, entriesOf, addEntry, loadBook } from './store.js';
+import { parseMessage, alreadyQuoted, speakable, speakableVerse } from './message.js';
+import { resolve, label, spokenLabel, liturgicalNumber } from './references.js';
+import { Reader, supported, frenchVoices } from './speech.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter((k) => k != null));
+  return n;
+};
+
+const EXAMPLE = `Bonjour la famille, que la paix du Seigneur soit avec vous.
+Psaume du jour : Ps 22
+Évangile : Jn 3, 16-18
+Bonne journée à tous.`;
+
+const RATES = [0.8, 0.9, 1, 1.15, 1.3];
+let day = dayKey(new Date());
+let editing = null;
+let composing = false;
+let spots = []; // { node, text, title, entry } dans l'ordre de lecture
+let drawing = 0;
+let repeat = false;
+let lock = null;
+
+// ---- Messages d'information ----
+function notice(text, action, run) {
+  const box = $('notice');
+  box.replaceChildren(text || '');
+  if (action) box.append(el('button', { type: 'button', textContent: action, onclick: () => { notice(''); run(); } }));
+  box.hidden = !text;
+}
+
+function persist() {
+  if (!save()) notice("L'appareil refuse d'enregistrer : ce message sera perdu à la fermeture. Évitez la navigation privée.");
+}
+
+// ---- Lecture ----
+const reader = new Reader({
+  item(i) {
+    const spot = spots[i];
+    if (!spot) return;
+    document.querySelector('.current')?.classList.remove('current');
+    spot.node.classList.add('current');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    spot.node.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    $('now').textContent = spot.title;
+  },
+  state(playing) {
+    $('play').textContent = playing ? 'Pause' : 'Écouter';
+    keepAwake(playing);
+  },
+  end() {
+    for (const s of spots) s.entry.heard = true;
+    persist();
+    reader.index = 0;
+    reader.part = 0;
+    if (repeat) reader.play(0);
+    else $('now').textContent = 'Lecture terminée';
+  },
+  problem: (m) => notice(m),
+});
+
+// L'écran reste allumé pendant la lecture : verrouillé, il couperait la voix.
+async function keepAwake(on) {
+  try {
+    if (!on) { const old = lock; lock = null; await old?.release(); return; }
+    if (lock && !lock.released) return;
+    const got = await navigator.wakeLock?.request('screen');
+    if (reader.playing) lock = got; else await got?.release();
+  } catch { /* non pris en charge */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && reader.playing) keepAwake(true); });
+
+function jumpBlock(step) {
+  // D'un passage à l'autre ; en arrière, d'abord au début du passage en cours.
+  const title = (i) => spots[i]?.title;
+  let i = reader.index;
+  if (step > 0) { while (i < spots.length - 1 && title(i) === title(reader.index)) i++; }
+  else {
+    if (i > 0 && title(i - 1) !== title(i)) i--;
+    while (i > 0 && title(i - 1) === title(i)) i--;
+  }
+  reader.move(i - reader.index);
+}
+
+// ---- Affichage d'un jour ----
+function spot(node, text, title, entry) {
+  if (!text) return;
+  const i = spots.length;
+  spots.push({ node, text, title, entry });
+  node.addEventListener('click', () => { if (!getSelection().toString()) reader.play(i); });
+}
+
+function psalmNote(segments) {
+  const nums = [...new Set(segments.map((s) => s.chapter))];
+  if (data.settings.psalms === 'liturgie') return `${nums.join(' et ')} dans la plupart des bibles`;
+  return `${nums.map(liturgicalNumber).join(' et ')} à la messe`;
+}
+
+async function drawPassage(entry, block, n) {
+  const { ref } = block;
+  const { segments, adjusted } = resolve(ref, data.settings.psalms);
+  const title = label(ref);
+  const box = el('section', { className: 'passage' });
+  const head = el('h2', { textContent: title });
+  box.append(head);
+
+  let chapters;
+  try {
+    chapters = await loadBook(ref.book);
+  } catch {
+    box.append(el('p', { className: 'small', textContent: "Ce passage n'a pas pu être chargé. Vérifiez votre connexion puis rouvrez l'application." }));
+    return () => box;
+  }
+
+  const verses = segments.flatMap((s) => chapters[s.chapter - 1].slice(s.from - 1, s.to).map((text, i) => ({ c: s.chapter, v: s.from + i, text })));
+  const quoted = alreadyQuoted(block.following, verses.map((v) => v.text).join(' '));
+  const on = entry.choice[n] ?? !quoted;
+
+  // Rendu différé : les points de lecture doivent être créés dans l'ordre.
+  return () => {
+    const row = el('div', { className: 'row' });
+    if (ref.book === 'PSA') {
+      row.append(el('span', { className: 'small', textContent: psalmNote(segments) }));
+      if (!ref.hebrew && ref.chapter > 8 && ref.chapter < 148) {
+        row.append(el('button', { type: 'button', textContent: 'Pas le bon psaume ?', onclick: () => {
+          data.settings.psalms = data.settings.psalms === 'liturgie' ? 'hebraique' : 'liturgie';
+          persist();
+          draw();
+        } }));
+      }
+    }
+    if (quoted) row.append(el('span', { className: 'small', textContent: 'Le message contient déjà ce texte.' }));
+    if (quoted || !on) {
+      row.append(el('button', { type: 'button', textContent: on ? 'Ne pas lire' : 'Lire aussi dans la Bible', onclick: () => {
+        entry.choice[n] = !on;
+        persist();
+        draw();
+      } }));
+    }
+    if (adjusted) row.append(el('span', { className: 'small', textContent: 'Les versets sont numérotés un peu autrement dans cette Bible.' }));
+    if (row.childNodes.length) box.append(row);
+    box.classList.toggle('off', !on);
+    if (!on) return box;
+
+    spot(head, spokenLabel(ref), title, entry);
+    const list = el('div', { className: 'verses' });
+    const several = new Set(verses.map((v) => v.c)).size > 1;
+    let chapter = 0;
+    for (const v of verses) {
+      if (several && v.c !== chapter) list.append(el('h3', { textContent: `${ref.book === 'PSA' ? 'Psaume' : 'Chapitre'} ${v.c}${ref.book === 'PSA' ? ' (numéro de la Bible)' : ''}` }));
+      chapter = v.c;
+      const p = el('p', { className: 'verse' }, el('sup', { textContent: v.v }), v.text);
+      spot(p, speakableVerse(v.text), title, entry);
+      list.append(p);
+    }
+    box.append(list);
+    return box;
+  };
+}
+
+async function draw() {
+  const turn = ++drawing;
+  reader.stop();
+  const date = fromKey(day);
+  const today = dayKey(new Date());
+  const text = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('day').textContent = day === today ? `Aujourd'hui, ${text}` : text[0].toUpperCase() + text.slice(1);
+  $('next-day').disabled = day >= today;
+
+  const entries = entriesOf(day);
+  $('compose').hidden = entries.length > 0 && !composing;
+  $('compose-title').textContent = editing ? 'Modifier le message' : day === today ? 'Collez le message de votre groupe' : 'Aucun message ce jour-là. En ajouter un ?';
+  if (composing && !editing) $('compose-title').textContent = 'Collez un autre message';
+  $('cancel').hidden = !composing;
+  $('example').hidden = data.entries.length > 0;
+  $('add').hidden = !entries.length || composing;
+
+  // Charge d'abord tous les passages, puis dessine d'un seul coup.
+  const ready = await Promise.all(entries.map(async (entry) => {
+    let n = 0;
+    return { entry, blocks: await Promise.all(parseMessage(entry.raw).map((b) => (b.type === 'text' ? b : drawPassage(entry, b, n++)))) };
+  }));
+  if (turn !== drawing) return;
+
+  spots = [];
+  $('reading').replaceChildren(...ready.map(({ entry, blocks }) => el('article', {},
+    ...blocks.map((b) => {
+      if (typeof b === 'function') return b();
+      const p = el('p', { className: 'said', textContent: b.text });
+      spot(p, speakable(b.text), 'Message', entry);
+      return p;
+    }),
+    el('div', { className: 'row tools' },
+      el('button', { type: 'button', textContent: 'Modifier', onclick: () => compose(entry) }),
+      el('button', { type: 'button', textContent: 'Supprimer', onclick: () => remove(entry) })))));
+
+  reader.load(spots.map((s) => s.text));
+  $('player').hidden = !spots.length;
+  $('play').disabled = !supported;
+  $('now').textContent = spots.length ? 'Prêt à lire' : '';
+  if (!supported && spots.length) notice("Ce navigateur ne sait pas lire à voix haute. Ouvrez l'application dans Chrome ou Safari.");
+}
+
+// ---- Saisie ----
+function compose(entry = null) {
+  editing = entry;
+  composing = true;
+  $('raw').value = entry ? entry.raw : '';
+  draw();
+  $('raw').focus();
+}
+
+function closeCompose() {
+  editing = null;
+  composing = false;
+  $('raw').value = '';
+}
+
+function submit(raw) {
+  if (!raw.trim()) { notice("Collez d'abord un message ou une référence, par exemple « Ps 22 »."); return; }
+  notice('');
+  if (editing) { Object.assign(editing, { raw, choice: {}, heard: false }); persist(); }
+  else { addEntry(day, raw); persist(); }
+  closeCompose();
+  draw();
+  scrollTo(0, 0);
+}
+
+function remove(entry) {
+  const at = data.entries.indexOf(entry);
+  data.entries.splice(at, 1);
+  if (editing === entry) closeCompose();
+  persist();
+  draw();
+  notice('Message supprimé.', 'Annuler', () => { data.entries.splice(at, 0, entry); persist(); draw(); });
+  scrollTo(0, 0);
+}
+
+function go(key) {
+  day = key;
+  closeCompose();
+  notice('');
+  draw();
+}
+
+function shift(n) {
+  const d = fromKey(day);
+  d.setDate(d.getDate() + n);
+  go(dayKey(d));
+}
+
+$('compose').addEventListener('submit', (e) => { e.preventDefault(); submit($('raw').value); });
+$('example').onclick = () => { $('raw').value = EXAMPLE; $('raw').focus(); };
+$('cancel').onclick = () => { closeCompose(); draw(); };
+$('add').onclick = () => compose();
+$('prev-day').onclick = () => shift(-1);
+$('next-day').onclick = () => shift(1);
+
+$('play').onclick = () => { notice(''); if (reader.playing) reader.pause(); else reader.play(); };
+$('back').onclick = () => jumpBlock(-1);
+$('forward').onclick = () => jumpBlock(1);
+$('repeat').onclick = () => { repeat = !repeat; $('repeat').setAttribute('aria-pressed', repeat); };
+
+function setRate(rate) {
+  data.settings.rate = reader.rate = rate;
+  $('rate').textContent = `${String(rate).replace('.', ',')}×`;
+}
+$('rate').onclick = () => {
+  setRate(RATES[(RATES.indexOf(reader.rate) + 1) % RATES.length]);
+  persist();
+  reader.restartSentence();
+};
+
+// ---- Fenêtres ----
+$('open-days').onclick = () => {
+  const keys = [...new Set(data.entries.map((e) => e.date))].sort().reverse();
+  $('days-list').replaceChildren(...keys.map((k) => {
+    const heard = entriesOf(k).every((e) => e.heard);
+    return el('li', {}, el('button', { type: 'button', onclick: () => { $('days').close(); go(k); } },
+      el('span', { textContent: fromKey(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }),
+      el('span', { className: heard ? '' : 'todo', textContent: heard ? 'Écouté' : 'À écouter' })));
+  }));
+  if (!keys.length) $('days-list').append(el('li', { textContent: 'Vos messages apparaîtront ici, jour par jour.' }));
+  $('days').showModal();
+};
+$('open-settings').onclick = () => { $('psalms').value = data.settings.psalms; fillVoices(); $('settings').showModal(); };
+for (const b of document.querySelectorAll('.close')) b.onclick = () => b.closest('dialog').close();
+$('psalms').onchange = (e) => { data.settings.psalms = e.target.value; persist(); draw(); };
+$('voice').onchange = (e) => { data.settings.voice = reader.voiceURI = e.target.value; persist(); reader.restartSentence(); };
+
+function fillVoices() {
+  const voices = frenchVoices();
+  $('voice').replaceChildren(...(voices.length ? voices.map((v) => el('option', { value: v.voiceURI, textContent: v.name }))
+    : [el('option', { value: '', textContent: 'Voix française par défaut' })]));
+  if (voices.some((v) => v.voiceURI === data.settings.voice)) $('voice').value = data.settings.voice;
+}
+
+// ---- Démarrage ----
+reader.voiceURI = data.settings.voice;
+setRate(data.settings.rate);
+if (supported) speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
+addEventListener('pagehide', () => reader.stop());
+
+// Texte partagé depuis WhatsApp vers l'application installée (Android).
+const shared = new URLSearchParams(location.search).get('text');
+if (shared) {
+  history.replaceState(null, '', location.pathname);
+  composing = true;
+  $('raw').value = shared;
+}
+draw();
+
+// L'application laissée ouverte la nuit passe au nouveau jour.
+let opened = dayKey(new Date());
+document.addEventListener('visibilitychange', () => {
+  const now = dayKey(new Date());
+  if (document.hidden || now === opened) return;
+  if (day === opened && !reader.playing && !$('raw').value) go(now);
+  opened = now;
+});
+
+navigator.storage?.persist?.().catch(() => {});
+navigator.serviceWorker?.register('sw.js', { type: 'module' }).catch(() => {});
