@@ -1,5 +1,6 @@
-// Lecture à voix haute avec la voix du téléphone.
+// Lecture à voix haute : extraits enregistrés, ou voix du téléphone à défaut.
 import { chunks } from './message.js';
+import { ClipPlayer, fetchAudio } from './audio.js';
 
 const synth = globalThis.speechSynthesis;
 export const supported = Boolean(synth && globalThis.SpeechSynthesisUtterance);
@@ -36,20 +37,27 @@ export class Reader {
     this.rate = 1;
     this.voiceURI = '';
     this.style = 'douce';
+    this.clips = new ClipPlayer();
+    this.at = null; // position gardée pendant une pause
     this.run = 0; // Invalide les événements tardifs d'une lecture arrêtée.
   }
 
+  /** items : [{ text, clip }] ; clip est null si le texte n'est pas enregistré. */
   load(items) {
     this.stop();
-    this.items = items.map((text) => chunks(text));
+    this.items = items.map(({ text, clip }) => (clip ? { clip } : { parts: chunks(text) }));
     this.index = 0;
     this.part = 0;
+    this.at = null;
+    if (this.items[0]?.clip) fetchAudio(this.items[0].clip.path).catch(() => {});
   }
 
   play(index) {
-    if (!supported || !this.items.length) return;
-    if (index !== undefined) { this.index = index; this.part = 0; }
-    if (this.index >= this.items.length) { this.index = 0; this.part = 0; }
+    if (!this.items.length) return;
+    this.clips.unlock();
+    if (index !== undefined || this.index >= this.items.length) { this.index = index ?? 0; this.part = 0; this.at = null; }
+    // Charge la suite tout de suite : écran verrouillé, ce serait plus incertain.
+    for (const path of new Set(this.items.slice(this.index).filter((i) => i.clip).map((i) => i.clip.path).slice(0, 400))) fetchAudio(path).catch(() => {});
     this.playing = true;
     this.on.state(true);
     this.#speak();
@@ -60,6 +68,8 @@ export class Reader {
   pause() {
     this.run++;
     this.playing = false;
+    if (this.items[this.index]?.clip) this.at = this.clips.audio.currentTime;
+    this.clips.stop();
     if (supported) synth.cancel();
     clearTimeout(this.timer);
     this.on.state(false);
@@ -72,11 +82,55 @@ export class Reader {
   move(step) {
     const next = Math.max(0, Math.min(this.items.length - 1, this.index + step));
     if (this.playing) this.play(next);
-    else { this.index = next; this.part = 0; this.on.item(next); }
+    else { this.index = next; this.part = 0; this.at = null; this.on.item(next); }
   }
 
-  restartSentence() {
-    if (this.playing) this.#speak();
+  setRate(rate) {
+    this.rate = rate;
+    this.clips.audio.playbackRate = rate;
+    if (this.playing && !this.items[this.index].clip) this.#speak();
+  }
+
+  /** Fait entendre un court extrait enregistré. */
+  previewClip(clip) {
+    this.stop();
+    this.clips.unlock();
+    const end = () => { this.clips.stop(); };
+    this.clips.play(clip, clip.start, this.rate, end, end, () => this.#offline());
+  }
+
+  #offline() {
+    this.on.problem("Ce passage n'est pas encore sur votre téléphone : connectez-vous à Internet pour la première écoute.");
+  }
+
+  #playClip(run) {
+    const { clip } = this.items[this.index];
+    const inside = this.at != null && this.at >= clip.start && this.at < clip.end - 0.3;
+    const at = inside ? this.at : clip.start;
+    this.at = null;
+    const passed = (ended) => {
+      if (run !== this.run) return;
+      const now = this.items[this.index].clip;
+      const next = this.items[this.index + 1]?.clip;
+      if (!ended && next && next.path === now.path && next.start === now.end) {
+        // Versets qui se suivent : le son continue sans coupure.
+        this.index++;
+        this.clips.clip = next;
+        this.on.item(this.index);
+        return;
+      }
+      this.index++;
+      this.part = 0;
+      this.#speak();
+    };
+    this.clips.play(clip, at, this.rate, passed,
+      () => { if (run === this.run) this.pause(); },
+      (e) => {
+        if (run !== this.run) return;
+        this.pause();
+        if (e?.name === 'NotAllowedError') this.on.problem('Touchez de nouveau « Écouter » pour autoriser le son.');
+        else this.#offline();
+      });
   }
 
   /** Fait entendre une phrase avec les réglages actuels. */
@@ -106,23 +160,27 @@ export class Reader {
   #speak() {
     const run = ++this.run;
     clearTimeout(this.timer);
-    synth.cancel();
-    while (this.index < this.items.length && this.part >= this.items[this.index].length) { this.index++; this.part = 0; }
+    if (supported) synth.cancel();
+    const skip = (i) => !i.clip && (!supported || this.part >= i.parts.length);
+    while (this.index < this.items.length && skip(this.items[this.index])) { this.index++; this.part = 0; }
     if (this.index >= this.items.length) {
       this.playing = false;
       this.on.state(false);
+      this.clips.stop();
       this.on.end();
       return;
     }
     if (this.part === 0) this.on.item(this.index);
+    if (this.items[this.index].clip) { this.#playClip(run); return; }
+    this.clips.stop();
 
-    const u = this.#utterance(this.items[this.index][this.part]);
+    const u = this.#utterance(this.items[this.index].parts[this.part]);
     u.onstart = () => { if (run === this.run) clearTimeout(this.timer); };
     u.onend = () => {
       if (run !== this.run) return;
       this.part++;
       clearTimeout(this.timer);
-      const done = this.part >= this.items[this.index].length;
+      const done = this.part >= this.items[this.index].parts.length;
       this.timer = setTimeout(() => { if (run === this.run) this.#speak(); }, done ? (STYLES[this.style] || STYLES.douce).gap : 0);
     };
     u.onerror = (e) => {

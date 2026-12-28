@@ -8,7 +8,7 @@
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}
 h1,h2,h3{font-family:Literata,Georgia,serif;line-height:1.15;margin:0;font-weight:650}
 p{margin:0}
 button,select,textarea{font:inherit;color:inherit}
@@ -72,3 +72,11 @@ dialog .small{margin:18px 0}
 #days-list span:last-child{color:var(--soft);flex:none}
 #days-list .todo{color:var(--red);font-weight:650}
 #try{margin-top:14px}
+#player .top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#player .top #now{flex:1;margin:0}
+#who{flex:none;font-size:14px;color:var(--blue);font-weight:650}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650}
+summary::after{content:"+";margin-left:auto;font-size:22px}
+details[open] summary::after{content:"–"}
+details .small{margin:4px 0 10px}

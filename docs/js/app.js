@@ -2,6 +2,7 @@ import { data, save, dayKey, fromKey, entriesOf, addEntry, loadBook } from './st
 import { parseMessage, alreadyQuoted, speakable, speakableVerse } from './message.js';
 import { resolve, label, spokenLabel, liturgicalNumber } from './references.js';
 import { Reader, supported, frenchVoices } from './speech.js';
+import { loadIndex, clipOf } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -15,6 +16,7 @@ Psaume du jour : Ps 22
 Évangile : Jn 3, 16-18
 Bonne journée à tous.`;
 
+const WHO = { f: 'Voix féminine', m: 'Voix masculine', phone: 'Voix du téléphone' };
 const RATES = [0.8, 0.9, 1, 1.15, 1.3];
 let day = dayKey(new Date());
 let editing = null;
@@ -46,16 +48,22 @@ const reader = new Reader({
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     spot.node.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
     $('now').textContent = spot.title;
+    if (navigator.mediaSession && globalThis.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: spot.title, artist: 'Dêgnon', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+    }
   },
   state(playing) {
     $('play').textContent = playing ? 'Pause' : 'Écouter';
-    keepAwake(playing);
+    // Une voix enregistrée continue écran verrouillé, pas celle du téléphone.
+    keepAwake(playing && spots.some((s) => !s.clip));
+    if (navigator.mediaSession) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
   },
   end() {
     for (const s of spots) s.entry.heard = true;
     persist();
     reader.index = 0;
     reader.part = 0;
+    reader.at = null;
     if (repeat) reader.play(0);
     else $('now').textContent = 'Lecture terminée';
   },
@@ -71,7 +79,7 @@ async function keepAwake(on) {
     if (reader.playing) lock = got; else await got?.release();
   } catch { /* non pris en charge */ }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && reader.playing) keepAwake(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && reader.playing) keepAwake(spots.some((s) => !s.clip)); });
 
 function jumpBlock(step) {
   // D'un passage à l'autre ; en arrière, d'abord au début du passage en cours.
@@ -86,10 +94,10 @@ function jumpBlock(step) {
 }
 
 // ---- Affichage d'un jour ----
-function spot(node, text, title, entry) {
+function spot(node, text, title, entry, clip = null) {
   if (!text) return;
   const i = spots.length;
-  spots.push({ node, text, title, entry });
+  spots.push({ node, text, title, entry, clip });
   node.addEventListener('click', () => { if (!getSelection().toString()) reader.play(i); });
 }
 
@@ -99,7 +107,7 @@ function psalmNote(segments) {
   return `${nums.map(liturgicalNumber).join(' et ')} à la messe`;
 }
 
-async function drawPassage(entry, block, n) {
+async function drawPassage(entry, block, n, wordsRead) {
   const { ref } = block;
   const { bible, segments, adjusted } = resolve(ref, data.settings.psalms, data.settings.bible);
   const title = label(ref);
@@ -122,7 +130,11 @@ async function drawPassage(entry, block, n) {
     return some.length ? some : all.slice(0, 1);
   });
   const quoted = alreadyQuoted(block.following, verses.map((v) => v.text).join(' '));
-  const on = entry.choice[n] ?? !quoted;
+  // Si le message n'est pas lu, le passage l'est toujours dans la Bible.
+  const on = entry.choice[n] ?? !(quoted && wordsRead);
+  const who = data.settings.reader;
+  const index = who !== 'phone' && bible === 'segond' ? await loadIndex(who) : null;
+  const clips = verses.map((v) => clipOf(index, who, ref.book, v.c, v.v));
 
   // Rendu différé : les points de lecture doivent être créés dans l'ordre.
   return () => {
@@ -147,19 +159,20 @@ async function drawPassage(entry, block, n) {
     }
     if (bible !== data.settings.bible) row.append(el('span', { className: 'small', textContent: 'Lu dans la Bible Crampon : ce texte n’est pas dans Louis Segond.' }));
     if (adjusted) row.append(el('span', { className: 'small', textContent: 'Les versets sont numérotés un peu autrement dans cette Bible.' }));
+    if (on && who !== 'phone' && clips.some((c) => !c)) row.append(el('span', { className: 'small', textContent: 'Pas encore enregistré : lu par la voix du téléphone.' }));
     if (row.childNodes.length) box.append(row);
     box.classList.toggle('off', !on);
     if (!on) return box;
 
-    spot(head, spokenLabel(ref), title, entry);
+    spot(head, spokenLabel(ref), title, entry, clips[0] && clipOf(index, who, `${ref.book}T`, 0, ref.hebrew || ref.chapter));
     const list = el('div', { className: 'verses' });
     const several = new Set(verses.map((v) => v.c)).size > 1;
     let chapter = 0;
-    for (const v of verses) {
+    for (const [i, v] of verses.entries()) {
       if (several && v.c !== chapter) list.append(el('h3', { textContent: `${ref.book === 'PSA' ? 'Psaume' : 'Chapitre'} ${v.c}${ref.book === 'PSA' ? ' (numéro de la Bible)' : ''}` }));
       chapter = v.c;
       const p = el('p', { className: 'verse' }, el('sup', { textContent: v.v }), v.text);
-      spot(p, speakableVerse(v.text), title, entry);
+      spot(p, speakableVerse(v.text), title, entry, clips[i]);
       list.append(p);
     }
     box.append(list);
@@ -187,27 +200,32 @@ async function draw() {
   // Charge d'abord tous les passages, puis dessine d'un seul coup.
   const ready = await Promise.all(entries.map(async (entry) => {
     let n = 0;
-    return { entry, blocks: await Promise.all(parseMessage(entry.raw).map((b) => (b.type === 'text' ? b : drawPassage(entry, b, n++)))) };
+    const parsed = parseMessage(entry.raw);
+    const { reader: who, words } = data.settings;
+    const wordsRead = who === 'phone' || words === 'oui' || !parsed.some((b) => b.type === 'passage');
+    return { entry, wordsRead, blocks: await Promise.all(parsed.map((b) => (b.type === 'text' ? b : drawPassage(entry, b, n++, wordsRead)))) };
   }));
   if (turn !== drawing) return;
 
   spots = [];
-  $('reading').replaceChildren(...ready.map(({ entry, blocks }) => el('article', {},
+  $('reading').replaceChildren(...ready.map(({ entry, blocks, wordsRead }) => el('article', {},
     ...blocks.map((b) => {
       if (typeof b === 'function') return b();
       const p = el('p', { className: 'said', textContent: b.text });
-      spot(p, speakable(b.text), 'Message', entry);
+      if (wordsRead) spot(p, speakable(b.text), 'Message', entry);
       return p;
     }),
     el('div', { className: 'row tools' },
       el('button', { type: 'button', textContent: 'Modifier', onclick: () => compose(entry) }),
       el('button', { type: 'button', textContent: 'Supprimer', onclick: () => remove(entry) })))));
 
-  reader.load(spots.map((s) => s.text));
+  reader.load(spots);
+  $('who').textContent = WHO[data.settings.reader];
   $('player').hidden = !spots.length;
-  $('play').disabled = !supported;
+  const mute = !supported && spots.every((s) => !s.clip);
+  $('play').disabled = mute;
   $('now').textContent = spots.length ? 'Prêt à lire' : '';
-  if (!supported && spots.length) notice("Ce navigateur ne sait pas lire à voix haute. Ouvrez l'application dans Chrome ou Safari.");
+  if (mute && spots.length) notice("Ce navigateur ne sait pas lire à voix haute. Ouvrez l'application dans Chrome ou Safari.");
 }
 
 // ---- Saisie ----
@@ -271,13 +289,13 @@ $('forward').onclick = () => jumpBlock(1);
 $('repeat').onclick = () => { repeat = !repeat; $('repeat').setAttribute('aria-pressed', repeat); };
 
 function setRate(rate) {
-  data.settings.rate = reader.rate = rate;
+  data.settings.rate = rate;
+  reader.setRate(rate);
   $('rate').textContent = `${String(rate).replace('.', ',')}×`;
 }
 $('rate').onclick = () => {
   setRate(RATES[(RATES.indexOf(reader.rate) + 1) % RATES.length]);
   persist();
-  reader.restartSentence();
 };
 
 // ---- Fenêtres ----
@@ -292,9 +310,9 @@ $('open-days').onclick = () => {
   if (!keys.length) $('days-list').append(el('li', { textContent: 'Vos messages apparaîtront ici, jour par jour.' }));
   $('days').showModal();
 };
-$('open-settings').onclick = () => { for (const k of ['bible', 'psalms', 'style']) $(k).value = data.settings[k]; fillVoices(); $('settings').showModal(); };
+$('open-settings').onclick = () => { for (const k of ['bible', 'psalms', 'style', 'reader', 'words']) $(k).value = data.settings[k]; fillVoices(); $('settings').showModal(); };
 for (const b of document.querySelectorAll('.close')) b.onclick = () => b.closest('dialog').close();
-for (const k of ['bible', 'psalms']) $(k).onchange = (e) => { data.settings[k] = e.target.value; persist(); draw(); };
+for (const k of ['bible', 'psalms', 'words']) $(k).onchange = (e) => { data.settings[k] = e.target.value; persist(); draw(); };
 $('style').onchange = (e) => { data.settings.style = reader.style = e.target.value; persist(); tryVoice(); };
 $('try').onclick = () => tryVoice();
 const tryVoice = () => reader.preview("L'Éternel est mon berger, je ne manquerai de rien. Il me fait reposer dans de verts pâturages.");
@@ -305,6 +323,34 @@ function fillVoices() {
   $('voice').replaceChildren(...(voices.length ? voices.map((v) => el('option', { value: v.voiceURI, textContent: v.name }))
     : [el('option', { value: '', textContent: 'Voix française par défaut' })]));
   if (voices.some((v) => v.voiceURI === data.settings.voice)) $('voice').value = data.settings.voice;
+}
+
+// ---- Voix enregistrées ----
+async function chooseReader(who) {
+  const { playing, index } = reader;
+  const same = who !== 'phone' && data.settings.reader !== 'phone';
+  data.settings.reader = who;
+  persist();
+  await draw();
+  // D'une voix à l'autre, on reprend au même verset.
+  if (same && index > 0 && index < spots.length) { reader.index = index; if (playing) reader.play(index); }
+  else if (same && playing) reader.play(0);
+}
+$('who').onclick = () => { reader.clips.unlock(); chooseReader(data.settings.reader === 'f' ? 'm' : 'f'); };
+$('reader').onchange = async (e) => {
+  const who = e.target.value;
+  reader.stop();
+  reader.clips.unlock();
+  await chooseReader(who);
+  if (who === 'phone') { tryVoice(); return; }
+  const clip = clipOf(await loadIndex(who), who, 'PSA', 23, 2);
+  if (clip) reader.previewClip(clip);
+};
+for (const [action, run] of Object.entries({
+  play: () => reader.play(), pause: () => reader.pause(),
+  previoustrack: () => jumpBlock(-1), nexttrack: () => jumpBlock(1),
+})) {
+  try { navigator.mediaSession?.setActionHandler(action, run); } catch { /* action inconnue */ }
 }
 
 // ---- Démarrage ----

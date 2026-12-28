@@ -9,7 +9,8 @@ groupe de prière ; elle retrouve les psaumes et les versets et les lit à voix 
 - Reconnaissance des références (« Ps 22 ; Jn 3, 16-18 ») dans un message.
 - Bible Louis Segond 1910, complétée par Crampon 1923 pour les livres propres au canon catholique.
 - Psaumes : numérotation des bibles ou de la messe.
-- Voix et style de lecture (doux, naturel, grave) au choix.
+- Deux voix enregistrées au choix, féminine ou masculine, pour les psaumes et les évangiles ;
+  voix du téléphone pour le reste.
 - Messages rangés par jour, gardés uniquement sur l'appareil.
 - Installable sur le téléphone et utilisable hors connexion une fois mise en ligne (HTTPS).
 
@@ -37,4 +38,8 @@ dossier `/docs`). À chaque mise en ligne, changer `VERSION` dans `docs/sw.js`.
 - Bible : Louis Segond 1910, domaine public, fichier `versions/fr/lsg/lsg.json` de
   [midvash/bible-data](https://github.com/midvash/bible-data), ramené à la numérotation hébraïque
   par `npm run build:segond -- lsg.json`.
+- Voix : enregistrements de synthèse dans `docs/audio/`, produits par `scripts/build-audio.py` avec le
+  modèle Piper `fr_FR-upmc-medium` (corpus UPMC Jessica et Pierre,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Un fichier MP3 par chapitre et,
+  dans `index.json`, le début de chaque verset en secondes puis la durée totale.
 - Police : Literata, licence dans `docs/fonts/`.

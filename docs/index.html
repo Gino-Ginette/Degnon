@@ -55,7 +55,7 @@
 </main>
 
 <section id="player" aria-label="Lecture" hidden>
-  <p id="now"></p>
+  <div class="top"><p id="now"></p><button id="who" type="button" aria-describedby="now"></button></div>
   <div class="row">
     <button id="back" type="button" aria-label="Passage précédent"><svg viewBox="0 0 24 24"><path d="M18 5v14L8 12zM5 5h2v14H5z"/></svg></button>
     <button id="play" class="primary" type="button">Écouter</button>
@@ -73,6 +73,17 @@
 
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title">Réglages</h2>
+  <label for="reader">Voix</label>
+  <select id="reader">
+    <option value="f">Voix féminine</option>
+    <option value="m">Voix masculine</option>
+    <option value="phone">Voix du téléphone</option>
+  </select>
+  <label for="words">Mots du message (« Bonjour la famille… »)</label>
+  <select id="words">
+    <option value="non">Affichés seulement</option>
+    <option value="oui">Lus par la voix du téléphone</option>
+  </select>
   <label for="bible">Traduction</label>
   <select id="bible">
     <option value="segond">Louis Segond 1910</option>
@@ -83,6 +94,8 @@
     <option value="hebraique">Ceux des bibles (le berger : 23)</option>
     <option value="liturgie">Ceux de la messe (le berger : 22)</option>
   </select>
+  <details><summary>Voix du téléphone</summary>
+  <p class="small">Elle sert pour les textes qui ne sont pas encore enregistrés.</p>
   <label for="voice">Voix</label>
   <select id="voice"></select>
   <label for="style">Style de lecture</label>
@@ -93,7 +106,8 @@
   </select>
   <button id="try" type="button">Écouter un essai</button>
   <p class="small">Les voix viennent de votre téléphone. Vous pouvez en installer d’autres, souvent plus douces, dans ses réglages de synthèse vocale.</p>
-  <p class="small">Bibles : Louis Segond 1910 et Crampon 1923, domaine public. Louis Segond ne contient pas Tobie, Judith, les Maccabées, la Sagesse, le Siracide ni Baruch : ils sont lus dans Crampon. Vos messages restent sur cet appareil.</p>
+  </details>
+  <p class="small">Bibles : Louis Segond 1910 et Crampon 1923, domaine public. Louis Segond ne contient pas Tobie, Judith, les Maccabées, la Sagesse, le Siracide ni Baruch : ils sont lus dans Crampon. Voix de synthèse : corpus UPMC Jessica et Pierre, licence CC BY-SA 4.0. Vos messages restent sur cet appareil.</p>
   <button class="close" type="button">Fermer</button>
 </dialog>
 

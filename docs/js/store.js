@@ -1,6 +1,6 @@
 // Messages et réglages, gardés uniquement sur l'appareil.
 const KEY = 'degnon.v1';
-const DEFAULTS = { entries: [], settings: { rate: 1, voice: '', style: 'douce', bible: 'segond', psalms: 'hebraique' } };
+const DEFAULTS = { entries: [], settings: { rate: 1, reader: 'f', words: 'non', voice: '', style: 'douce', bible: 'segond', psalms: 'hebraique' } };
 
 export let saved = true;
 
