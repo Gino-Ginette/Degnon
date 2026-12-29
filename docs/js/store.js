@@ -2,7 +2,7 @@
 import { BOOK } from './books.js';
 
 const KEY = 'degnon.v1';
-const DEFAULTS = { entries: [], favorites: [], notes: [], settings: { rate: 1, reader: 'f', words: 'non', voice: '', style: 'douce', bible: 'segond', psalms: 'hebraique', drawn: [], duo: false, rosary: null } };
+const DEFAULTS = { entries: [], favorites: [], notes: [], settings: { rate: 1, reader: 'f', words: 'non', voice: '', style: 'douce', bible: 'segond', psalms: 'hebraique', after: 'chacun', drawn: [], duo: false, rosary: null } };
 
 export let saved = true;
 

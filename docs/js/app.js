@@ -1,10 +1,10 @@
 import { data, save, dayKey, fromKey, entriesOf, addEntry, loadBook, isFavorite, toggleFavorite, backup, restore } from './store.js';
-import { parseMessage, alreadyQuoted, speakable, speakableVerse } from './message.js';
+import { parseMessage, alreadyQuoted, speakable, speakableVerse, prayersAfter } from './message.js';
 import { resolve, label, spokenLabel, liturgicalNumber } from './references.js';
 import { Reader, supported, frenchVoices } from './speech.js';
 import { loadIndex, clipOf } from './audio.js';
 import { createViews } from './views.js';
-import { createRosary } from './chapelet.js';
+import { createRosary, clipNumbers } from './chapelet.js';
 import { createLitanies } from './litanies.js';
 
 const $ = (id) => document.getElementById(id);
@@ -175,13 +175,13 @@ async function drawPassage(entry, block, n, wordsRead) {
   const head = el('h2', { textContent: label(ref) });
   box.append(head);
   let p;
-  try { p = await loadPassage(ref); } catch { box.append(failed()); return () => box; }
+  try { p = await loadPassage(ref); } catch { box.append(failed()); return { psalm: false, passage: true, render: () => box }; }
   const quoted = alreadyQuoted(block.following, p.verses.map((v) => v.text).join(' '));
   // Si le message n'est pas lu, le passage l'est toujours dans la Bible.
   const on = entry.choice[n] ?? !(quoted && wordsRead);
 
   // Rendu différé : les points de lecture doivent être créés dans l'ordre.
-  return () => {
+  return { psalm: ref.book === 'PSA', passage: true, read: on, render: () => {
     const row = el('div', { className: 'row' });
     if (ref.book === 'PSA') {
       row.append(el('span', { className: 'small', textContent: psalmNote(p.segments) }));
@@ -209,7 +209,23 @@ async function drawPassage(entry, block, n, wordsRead) {
     spot(head, spokenLabel(ref), p.title, entry, p.titleClip);
     box.append(verseList(p, entry));
     return box;
-  };
+  } };
+}
+
+/** « Gloire au Père » puis « Notre Père », à dire après un psaume. */
+async function loadPrayers() {
+  const { prieres } = await fetch('data/chapelet.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const who = data.settings.reader;
+  const index = who === 'phone' ? null : await loadIndex(who);
+  const numbers = clipNumbers(prieres);
+  return (entry) => ['gloria', 'pater'].map((id) => {
+    const { nom, parties } = prieres[id];
+    return el('section', { className: 'prayer after' }, el('h3', { textContent: nom }), ...parties.map((t, i) => {
+      const p = el('p', { className: 'said', textContent: t });
+      spot(p, t, nom, entry, clipOf(index, who, 'PRIE', 1, numbers[id][i]));
+      return p;
+    }));
+  });
 }
 
 /** Remet le lecteur à neuf une fois l'écran dessiné. */
@@ -274,21 +290,25 @@ async function drawDay(current) {
     const parsed = parseMessage(entry.raw);
     const { reader: who, words } = data.settings;
     const wordsRead = who === 'phone' || words === 'oui' || !parsed.some((b) => b.type === 'passage');
-    return { entry, wordsRead, blocks: await Promise.all(parsed.map((b) => (b.type === 'text' ? b : drawPassage(entry, b, n++, wordsRead)))) };
+    return { entry, wordsRead, blocks: await Promise.all(parsed.map((b) => (b.type === 'text' ? { text: b.text } : drawPassage(entry, b, n++, wordsRead)))) };
   }));
+  const prayers = await loadPrayers().catch(() => null);
   if (!current()) return;
 
   spots = [];
-  $('reading').replaceChildren(...drawn.map(({ entry, blocks, wordsRead }) => el('article', {},
-    ...blocks.map((b) => {
-      if (typeof b === 'function') return b();
-      const p = el('p', { className: 'said', textContent: b.text });
-      if (wordsRead) spot(p, speakable(b.text), 'Message', entry);
-      return p;
+  $('reading').replaceChildren(...drawn.map(({ entry, blocks, wordsRead }) => { const after = prayersAfter(blocks, prayers ? data.settings.after : 'non'); return el('article', {},
+    ...blocks.flatMap((b, i) => {
+      let node;
+      if (b.passage) node = b.render();
+      else {
+        node = el('p', { className: 'said', textContent: b.text });
+        if (wordsRead) spot(node, speakable(b.text), 'Message', entry);
+      }
+      return after.has(i) ? [node, ...prayers(entry)] : [node];
     }),
     el('div', { className: 'row tools' },
       el('button', { type: 'button', textContent: 'Modifier', onclick: () => compose(entry) }),
-      el('button', { type: 'button', textContent: 'Supprimer', onclick: () => remove(entry) })))));
+      el('button', { type: 'button', textContent: 'Supprimer', onclick: () => remove(entry) }))); }));
 
   ready();
 }
@@ -382,9 +402,9 @@ $('open-days').onclick = () => {
   if (!keys.length) $('days-list').append(el('li', { textContent: 'Vos messages apparaîtront ici, jour par jour.' }));
   $('days').showModal();
 };
-$('open-settings').onclick = () => { for (const k of ['bible', 'psalms', 'style', 'reader', 'words']) $(k).value = data.settings[k]; fillVoices(); $('settings').showModal(); };
+$('open-settings').onclick = () => { for (const k of ['bible', 'psalms', 'style', 'reader', 'words', 'after']) $(k).value = data.settings[k]; fillVoices(); $('settings').showModal(); };
 for (const b of document.querySelectorAll('.close')) b.onclick = () => b.closest('dialog').close();
-for (const k of ['bible', 'psalms', 'words']) $(k).onchange = (e) => { data.settings[k] = e.target.value; persist(); draw(); };
+for (const k of ['bible', 'psalms', 'words', 'after']) $(k).onchange = (e) => { data.settings[k] = e.target.value; persist(); draw(); };
 $('style').onchange = (e) => { data.settings.style = reader.style = e.target.value; persist(); tryVoice(); };
 $('try').onclick = () => tryVoice();
 const tryVoice = () => reader.preview("L'Éternel est mon berger, je ne manquerai de rien. Il me fait reposer dans de verts pâturages.");

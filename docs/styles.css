@@ -186,3 +186,5 @@ dialog label.button{display:inline-flex;align-items:center;min-height:44px;margi
 .call em{font-style:normal;color:var(--gold);font-weight:600}
 .decade{margin-top:22px}
 .bead.large{width:auto;border-radius:22px;padding:0 16px}
+.prayer.after{border-left:3px solid var(--gold);padding-left:14px}
+.prayer.after h3{font-size:19px;margin-bottom:4px}

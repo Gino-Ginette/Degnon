@@ -61,6 +61,23 @@ export function alreadyQuoted(following, passage) {
 }
 
 /** Version d'une ligne destinée à la voix. */
+/**
+ * Rangs des blocs après lesquels dire « Gloire au Père » et « Notre Père ».
+ * blocks : [{ psalm, passage, read }] ; read est faux si le psaume est lu dans
+ * le message lui-même : les prières viennent alors après ce texte.
+ * when : 'chacun', 'fin' (une seule fois, après le dernier psaume) ou 'non'.
+ */
+export function prayersAfter(blocks, when) {
+  if (when === 'non') return new Set();
+  const places = blocks.flatMap((b, i) => {
+    if (!b.psalm) return [];
+    let at = i;
+    if (!b.read) while (blocks[at + 1] && !blocks[at + 1].passage) at++;
+    return [at];
+  });
+  return new Set(when === 'fin' ? places.slice(-1) : places);
+}
+
 export function speakable(line) {
   let out = '', at = 0;
   for (const r of findReferences(line)) { out += line.slice(at, r.start) + spokenLabel(r); at = r.end; }
