@@ -1,6 +1,6 @@
 // Voix enregistrées : fichiers par chapitre et minutage de chaque verset.
 // À changer, ici et dans sw.js, si des fichiers déjà en ligne sont réenregistrés.
-const CACHE = 'degnon-audio-2';
+const CACHE = 'degnon-audio-3';
 const KEEP = 40; // fichiers gardés en mémoire
 const urls = new Map();
 const indexes = new Map();

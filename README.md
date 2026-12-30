@@ -52,7 +52,8 @@ dossier `/docs`). À chaque mise en ligne, changer `VERSION` dans `docs/sw.js`.
   [midvash/bible-data](https://github.com/midvash/bible-data), ramené à la numérotation hébraïque
   par `npm run build:segond -- lsg.json`.
 - Voix : enregistrements de synthèse dans `docs/audio/`, produits par `scripts/build-audio.py` avec le
-  modèle Piper `fr_FR-upmc-medium` (corpus UPMC Jessica et Pierre,
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Un fichier MP3 par chapitre et,
+  modèle [Supertonic 3](https://github.com/supertone-inc/supertonic) de Supertone (licence OpenRAIL-M). Chaque verset est
+  réécouté par une reconnaissance vocale et repris s'il est mal dit. Les corrections de prononciation
+  sont dans `speakable()`. Un fichier MP3 par chapitre et,
   dans `index.json`, le début de chaque verset en secondes puis la durée totale.
 - Police : Literata, licence dans `docs/fonts/`.

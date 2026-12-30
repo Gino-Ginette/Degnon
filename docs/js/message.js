@@ -96,6 +96,13 @@ export const speakableVerse = (t) => t
   .replace(/\s+/g, ' ')
   .trim();
 
+// Titre joint au premier verset d'un psaume (« Au chef des chantres. Psaume de David. ») dans Louis Segond.
+// Même expression dans scripts/build-audio.py.
+const PSALM_TITLE = /^(?:(?:Au chef des chantres|Avec (?:instruments à cordes|les flûtes)|Sur (?:la harpe à huit cordes|la guitthith|la flûte|le lis lyrique|les lis(?: lyriques)?|instruments à cordes|alamoth|Meurs pour le fils|Biche de l'aurore|Colombe des térébinthes lointains)|Cantique des degrés(?=, Je)|(?:Psaume|Cantique|Hymne|Complainte|Prière)(?:(?: |, )(?:de |des |d'|pour )[^,.!?:]*(?:, (?:l'Ezrachite|homme de Dieu|pour enseigner|lorsqu'il est abattu[^.]*))?)?|Louange|Chant d'amour|De (?:David|Salomon)|D'Asaph|Du serviteur de l'Eternel, de David[^.!?:]*|Des fils de Koré|D'après Jeduthun|A Jeduthun, Psaume de David|Ne détruis pas|Pour (?:souvenir|chanter sur la flûte)|Chantée à l'Eternel[^.!?:]*|A l'occasion du rapport[^?!.]*|A l'occasion d[^.!?:]*|Lorsque les Ziphiens[^?]*\?|Lorsqu(?:e |')[^.!?:]*)(?:[.,] ?| ))+(?:Il dit: )?/;
+
+/** Premier verset d'un psaume sans son titre, déjà annoncé par la voix. */
+export const withoutTitle = (t) => t.replace(PSALM_TITLE, '') || t;
+
 /** Coupe en morceaux courts : les voix s'interrompent sur les textes trop longs. */
 export function chunks(text, max = 180) {
   const out = [];

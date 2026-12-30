@@ -1,5 +1,5 @@
 import { data, save, dayKey, fromKey, entriesOf, addEntry, loadBook, isFavorite, toggleFavorite, backup, restore } from './store.js';
-import { parseMessage, alreadyQuoted, speakable, speakableVerse, prayersAfter } from './message.js';
+import { parseMessage, alreadyQuoted, speakable, speakableVerse, withoutTitle, prayersAfter } from './message.js';
 import { resolve, label, spokenLabel, liturgicalNumber } from './references.js';
 import { Reader, supported, frenchVoices } from './speech.js';
 import { loadIndex, clipOf } from './audio.js';
@@ -151,7 +151,8 @@ function verseList(p, entry) {
     if (several && v.c !== chapter) list.append(el('h3', { textContent: `${psalm ? 'Psaume' : 'Chapitre'} ${v.c}${psalm ? ' (numéro de la Bible)' : ''}` }));
     chapter = v.c;
     const line = el('p', { className: 'verse' }, el('sup', { textContent: v.v }), v.text);
-    spot(line, speakableVerse(v.text), p.title, entry, p.clips[i]);
+    const first = psalm && !p.verses.some((o) => o.c === v.c && o.v < v.v);
+    spot(line, speakableVerse(first ? withoutTitle(v.text) : v.text), p.title, entry, p.clips[i]);
     const fav = { book: p.ref.book, c: v.c, v: v.v, bible: p.bible };
     const keep = el('button', { type: 'button', className: 'keep' });
     const show = () => {

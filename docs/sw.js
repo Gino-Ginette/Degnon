@@ -1,6 +1,6 @@
 // Rend l'application et toute la Bible disponibles hors connexion.
 // Changer VERSION à chaque mise en ligne.
-const VERSION = 'degnon-8';
+const VERSION = 'degnon-9';
 const BOOKS = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH TOB JDT EST 1MA 2MA JOB PSA PRO ECC SNG WIS SIR ISA JER LAM BAR EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
 const CRAMPON_ONLY = ['TOB', 'JDT', '1MA', '2MA', 'WIS', 'SIR', 'BAR'];
 const FILES = ['./', 'styles.css', 'data/cartes.json', 'data/chapelet.json', 'data/litanies.json', 'manifest.webmanifest', 'fonts/literata.woff2',
@@ -16,7 +16,7 @@ self.addEventListener('install', (e) => e.waitUntil(fill().then(() => self.skipW
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('degnon-') && k !== VERSION && k !== 'degnon-audio-2').map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('degnon-') && k !== VERSION && k !== 'degnon-audio-3').map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
